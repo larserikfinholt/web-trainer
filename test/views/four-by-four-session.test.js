@@ -59,7 +59,9 @@ test('requires a completed five-minute setup for each rider and persists only th
     expect(page.textContent).toContain('Kunne du gjort det harde draget flere ganger i samme rytme?');
     expect(readProfiles(localStorage)[0].setup).toBeNull();
     click('save');
-    expect(readProfiles(localStorage).map(rider => rider.setup)).toEqual([{ mode: 'manual' }, null]);
+    expect(readProfiles(localStorage).map(rider => rider.setup)).toEqual([
+        { mode: 'manual', targetPower: 200 }, null,
+    ]);
     expect(page.textContent).toContain('Start 4 × 4');
     choose('two');
     expect(page.querySelector('[data-action="start"]').textContent).toContain('Start oppsett');
@@ -159,7 +161,7 @@ test('guided automatic setup saves the two levels the rider tunes', async () => 
     await advance(60);
     click('save');
     expect(readProfiles(localStorage).map(rider => rider.setup)).toEqual([
-        null, { mode: 'auto', trainerId: 'trainer', easy: 10, hard: 21 },
+        null, { mode: 'auto', trainerId: 'trainer', easy: 10, hard: 21, targetPower: 200 },
     ]);
 });
 
@@ -192,7 +194,8 @@ test('learns an individual rhythm, prompts a lighter gear and saves optional tra
     await advance(63);
     click('save');
     expect(readProfiles(localStorage)[0].setup).toEqual({
-        mode: 'manual', cadence: 82, powerReference: { trainerId: 'trainer', hard: 153 },
+        mode: 'manual', cadence: 82, targetPower: 153,
+        powerReference: { trainerId: 'trainer', hard: 153 },
     });
     click('start');
     await advance(360);
@@ -205,3 +208,68 @@ test('learns an individual rhythm, prompts a lighter gear and saves optional tra
     await advance(1);
     expect(page.querySelector('[data-power]').hidden).toBe(true);
 });
+
+test('the workout target can be adjusted in five-watt steps and persists per rider', async () => {
+    const riders = readProfiles(localStorage);
+    riders[0].setup = { mode: 'manual', targetPower: 200 };
+    saveProfiles(localStorage, riders);
+    page.load();
+    choose('one');
+    expect(page.textContent).toContain('195–205 W');
+    click('target-up');
+    expect(page.textContent).toContain('200–210 W');
+    expect(readProfiles(localStorage)[0].setup.targetPower).toBe(205);
+    click('start');
+    click('target-down');
+    expect(page.querySelector('[data-target-range]').textContent).toBe('195–205 W');
+    expect(readProfiles(localStorage)[0].setup.targetPower).toBe(200);
+});
+
+test('quiz rotates automatically between question and answer without input', async () => {
+    const riders = readProfiles(localStorage);
+    riders[0].setup = { mode: 'manual', targetPower: 200 };
+    saveProfiles(localStorage, riders);
+    page.load();
+    choose('one');
+    click('start');
+    expect(page.querySelector('[data-quiz-value]').textContent).toBe('Norge');
+    expect(page.querySelector('[data-quiz-kind]').textContent).toContain('Spørsmål');
+    await advance(5);
+    expect(page.querySelector('[data-quiz-value]').textContent).toBe('Oslo');
+    expect(page.querySelector('[data-quiz-kind]').textContent).toContain('Svar');
+    await advance(5);
+    expect(page.querySelector('[data-quiz-value]').textContent).toBe('Portugal');
+});
+
+test('only a complete four-minute interval inside the target earns a reward', async () => {
+    const riders = readProfiles(localStorage);
+    riders[0].setup = { mode: 'manual', targetPower: 200 };
+    saveProfiles(localStorage, riders);
+    page.load();
+    choose('one');
+    click('start');
+    xf.dispatch('ble:controllable:power', 200);
+    await advance(360);
+    for(let second = 0; second < 239; second++) {
+        xf.dispatch('ble:controllable:power', second === 120 ? 212 : 200);
+        await advance(1);
+    }
+    await advance(1);
+    expect(page.querySelector('[data-result="1"]').classList).toContain('four-result--missed');
+    expect(page.querySelector('[data-result="1"]').classList).not.toContain('four-result--complete');
+
+    click('target-up');
+    expect(page.querySelector('[data-result="1"]').classList).not.toContain('four-result--complete');
+    click('target-down');
+    await advance(179);
+    xf.dispatch('ble:controllable:power', 200);
+    await advance(1);
+    for(let second = 0; second < 239; second++) {
+        xf.dispatch('ble:controllable:power', 200);
+        await advance(1);
+    }
+    await advance(1);
+    expect(page.session.targetSamples[2]).toHaveLength(240);
+    expect(page.session.targetSamples[2].filter(value => value !== 200)).toEqual([]);
+    expect(page.querySelector('[data-result="2"]').classList).toContain('four-result--complete');
+}, 15_000);

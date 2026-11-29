@@ -1,6 +1,10 @@
 import { controllable } from '../ble/devices.js';
 import { escapeHtml, xf } from '../functions.js';
-import { SETUP, WORKOUT, atTime, cadenceRange, duration, nextLevel, readProfiles, referenceValue, resistanceQueue, sampleReference, saveProfiles, timer } from '../workouts/four-by-four-session.js';
+import {
+    SETUP, TARGET_STEP, WORKOUT, adjustTarget as shiftTarget, atTime, cadenceRange, duration,
+    nextLevel, quizAt, readProfiles, referenceValue, resistanceQueue, sampleReference,
+    saveProfiles, targetProgress, targetRange, timer,
+} from '../workouts/four-by-four-session.js';
 
 const clockText = seconds => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 const levelText = raw => String(raw / 10).replace('.', ',');
@@ -12,6 +16,68 @@ function graph(phases, finished = false) {
         ${phases.map(p => `<span class="${p.hard ? 'four-high' : ''}" style="flex:${p.seconds}">${p.number ?? ''}</span>`).join('')}
         <i></i>
     </div>`;
+}
+
+function phaseTimeline(phases) {
+    let start = 0;
+    return phases.map(phase => {
+        const item = { ...phase, start, end: start + phase.seconds };
+        start = item.end;
+        return item;
+    });
+}
+
+function liveGraph(phases) {
+    const total = duration(phases);
+    const timeline = phaseTimeline(phases);
+    return `<div class="four-history">
+        <div class="four-chart-labels">
+            <span>Samlet graf</span>
+            <span class="four-legend"><i class="four-legend-power"></i>Effekt <i class="four-legend-cadence"></i>Kadens</span>
+        </div>
+        <div class="four-chart-stage">
+            <svg class="four-chart" viewBox="0 0 1000 280" preserveAspectRatio="none" role="img" aria-label="Samlet graf for effekt, kadens og intervaller">
+                <g class="four-chart-grid">
+                    <line x1="0" y1="30" x2="1000" y2="30"/>
+                    <line x1="0" y1="95" x2="1000" y2="95"/>
+                    <line x1="0" y1="160" x2="1000" y2="160"/>
+                    <line x1="0" y1="205" x2="1000" y2="205"/>
+                    <line x1="0" y1="250" x2="1000" y2="250"/>
+                </g>
+                <g class="four-chart-phases">${timeline.map(phase =>
+                    `<rect class="four-chart-phase${phase.hard ? ' four-chart-phase--hard' : ''}" x="${phase.start / total * 1000}" y="25" width="${phase.seconds / total * 1000}" height="140" />${phase.number ? `<text x="${(phase.start + phase.seconds / 2) / total * 1000}" y="20" text-anchor="middle">${phase.number}</text>` : ''}`
+                ).join('')}</g>
+                <rect data-target-band class="four-target-band" x="0" y="0" width="1000" height="0"/>
+                <path data-power-line class="four-chart-power"/>
+                <path data-cadence-line class="four-chart-cadence"/>
+                <line data-now-line class="four-chart-now" x1="0" x2="0" y1="24" y2="258"/>
+                <g class="four-chart-axis">
+                    <text x="0" y="275">0:00</text>
+                    <text x="250" y="275">9:00</text>
+                    <text x="500" y="275">18:00</text>
+                    <text x="750" y="275">27:00</text>
+                    <text x="1000" y="275" text-anchor="end">36:00</text>
+                </g>
+            </svg>
+        </div>
+    </div>`;
+}
+
+function chartPath(samples, key, top, bottom, min, max, total = 2160) {
+    let pen = 'M';
+    return samples.map(sample => {
+        const value = sample[key];
+        if(!Number.isFinite(value)) {
+            pen = 'M';
+            return '';
+        }
+        const x = sample.second / total * 1000;
+        const ratio = Math.max(0, Math.min(1, (value - min) / (max - min)));
+        const y = bottom - ratio * (bottom - top);
+        const point = `${pen}${x.toFixed(1)},${y.toFixed(1)}`;
+        pen = 'L';
+        return point;
+    }).join(' ');
 }
 
 class FourByFourSession extends HTMLElement {
@@ -116,6 +182,8 @@ class FourByFourSession extends HTMLElement {
             case 'manual': void this.start(this.manualKind, true); break;
             case 'down': this.adjust(-1); break;
             case 'up': this.adjust(1); break;
+            case 'target-down': this.adjustTargetBand(-1); break;
+            case 'target-up': this.adjustTargetBand(1); break;
             case 'pause': this.session.running ? this.pause() : this.resume(); break;
             case 'continue': this.resume(true); break;
             case 'stop': this.end(); this.render('start'); break;
@@ -175,6 +243,7 @@ class FourByFourSession extends HTMLElement {
             kind, phases: kind === 'setup' ? SETUP : WORKOUT,
             clock: timer(() => performance.now()), range, levels, trainerId,
             automatic: Boolean(range), trend: [], index: -1,
+            history: [], targetSamples: {},
             cadenceTarget: kind === 'workout' ? saved.cadence : null,
             cadenceSamples: [], powerSamples: { easy: [], hard: [] },
         };
@@ -311,8 +380,16 @@ class FourByFourSession extends HTMLElement {
         const second = Math.floor(elapsed);
         if(second !== session.sampledSecond) {
             session.sampledSecond = second;
-            session.trend.push(this.liveCadence());
+            const cadence = this.liveCadence();
+            const power = this.livePower();
+            session.trend.push(cadence);
             if(session.trend.length > 30) session.trend.shift();
+            session.history.push({ second, cadence, power });
+            if(session.kind === 'workout' && current.phase.hard && current.phase.number) {
+                const samples = session.targetSamples[current.phase.number] ??= [];
+                const sample = Math.floor(current.elapsed);
+                if(sample >= 0 && sample < 240) samples[sample] = power;
+            }
             if(session.kind === 'setup') this.sampleSetup(session, current);
         }
         if(current.index !== session.index) {
@@ -329,6 +406,18 @@ class FourByFourSession extends HTMLElement {
 
     liveCadence() {
         return isFresh(this.cadence, performance.now()) ? this.cadence.value : null;
+    }
+
+    livePower() {
+        return isFresh(this.power, performance.now()) && this.power.value > 0 ? this.power.value : null;
+    }
+
+    adjustTargetBand(steps) {
+        const setup = this.rider?.setup;
+        if(!setup) return;
+        const targetPower = shiftTarget(setup.targetPower, steps);
+        if(targetPower === null || targetPower === setup.targetPower) return;
+        if(this.save({ setup: { ...setup, targetPower } })) this.render();
     }
 
     sampleSetup(session, { phase, index }) {
@@ -356,6 +445,7 @@ class FourByFourSession extends HTMLElement {
         const easy = referenceValue(session.powerSamples.easy);
         const hard = referenceValue(session.powerSamples.hard);
         if(easy || hard) setup.powerReference = { trainerId: session.trainerId, ...(easy ? { easy } : {}), ...(hard ? { hard } : {}) };
+        setup.targetPower = this.rider.setup?.targetPower ?? hard ?? easy ?? 200;
         if(this.save({ setup })) {
             this.end();
             this.render('start');
@@ -404,11 +494,98 @@ class FourByFourSession extends HTMLElement {
                 ${this.manualKind ? '<button data-action="manual">Start manuelt</button>' : ''}
             </div>
             ${this.editing ? `<form class="four-actions"><label>Rytternavn <input name="name" required maxlength="24" value="${escapeHtml(rider.name)}"></label><button>Lagre navn</button></form>` : ''}` : ''}
+            ${rider?.setup ? `<section class="four-target-setup" aria-label="Målområde for effekt">
+            <div><p class="four-tag">Målområde i harde drag</p><strong>${targetRange(rider.setup.targetPower)?.join('–')} W</strong></div>
+            <div class="four-target-adjust">
+                <button type="button" data-action="target-down" aria-label="Senk målområdet med ${TARGET_STEP} watt">− ${TARGET_STEP} W</button>
+                <button type="button" data-action="target-up" aria-label="Øk målområdet med ${TARGET_STEP} watt">+ ${TARGET_STEP} W</button>
+            </div>
+            </section>` : ''}
             <p class="four-hint">${rider?.setup ? 'Bruk de samme lette og harde girene som i oppsettet. Følg rytmen, ikke farten.' : 'Finn en god tråkkerytme. Juster med girene først, og bruk rulla hvis du trenger det.'}</p>
             ${rider ? graph(rider.setup ? WORKOUT : SETUP) : ''}`;
     }
 
+    workoutRide(session) {
+        const { phase } = session.current;
+        const target = this.rider.setup.targetPower;
+        const range = targetRange(target);
+        return `<div class="four-board four-board--dashboard" data-hard="${phase.hard === true}" data-paused="${!session.running}">
+            <div class="four-top">
+            <span class="four-tag">${escapeHtml(this.rider.name)} / 4 × 4</span>
+            <div class="four-top-controls">
+                <button data-action="pause">${session.running ? 'Ⅱ Pause' : '▶ Fortsett'}</button>
+                <button data-action="stop">Avslutt</button>
+            </div>
+            </div>
+            <div class="four-metrics">
+            <section class="four-metric four-metric--power">
+                <p class="four-tag">Effekt nå</p>
+                <div><strong data-live-power>--</strong><span>W</span></div>
+            </section>
+            <section class="four-metric four-metric--clock">
+                <p class="four-tag" data-zone>${phase.hard ? 'Igjen i høy' : 'Igjen i lav'}</p>
+                <small data-phase-name>${phase.label}</small>
+                <strong class="four-clock" data-time></strong>
+                <span class="four-zone-pill" data-zone-pill>${phase.hard ? 'Høy' : 'Lav'}</span>
+            </section>
+            <section class="four-metric four-metric--interval">
+                <p class="four-tag">Drag</p>
+                <div><strong data-drag>${phase.number || session.completed || 0}</strong><span>/ 4</span></div>
+                <small class="four-sr-only" data-drag-summary>Drag ${phase.number || session.completed || 0} av 4</small>
+                <small data-next></small>
+            </section>
+            </div>
+            <section class="four-goal-strip">
+            <div class="four-goal-title">
+                <p class="four-tag">Målområde</p>
+                <strong data-target-range>${range.join('–')} W</strong>
+                <div class="four-target-adjust">
+                    <button type="button" data-action="target-down" aria-label="Senk målområdet med ${TARGET_STEP} watt">−</button>
+                    <button type="button" data-action="target-up" aria-label="Øk målområdet med ${TARGET_STEP} watt">+</button>
+                </div>
+            </div>
+            <div class="four-target-meter" data-target-meter>
+                <span data-target-low>${range[0]}</span>
+                <div class="four-target-track">
+                    <i class="four-target-zone"></i>
+                    <b data-target-ball></b>
+                </div>
+                <span data-target-high>${range[1]}</span>
+                <strong data-target-reading>Ingen effekt</strong>
+            </div>
+            <div class="four-goal-progress">
+                <p data-target-copy>Hold sonen i hele draget</p>
+                <div class="four-progress-track"><i data-target-progress></i></div>
+                <strong data-target-status>Venter på hardt drag</strong>
+            </div>
+            <ol class="four-results" aria-label="Resultat per drag">
+                ${[1, 2, 3, 4].map(number => `<li data-result="${number}"><span>${number}</span><i aria-hidden="true"></i></li>`).join('')}
+            </ol>
+            </section>
+            <div class="four-history-layout">
+            ${liveGraph(session.phases)}
+            <aside class="four-quiz" aria-label="Land og hovedsteder">
+                <p class="four-quiz-label">Land &amp; hovedsteder</p>
+                <p class="four-quiz-prompt" data-quiz-prompt>Hovedstaden i …?</p>
+                <strong data-quiz-value></strong>
+                <p data-quiz-kind>Spørsmål</p>
+            </aside>
+            </div>
+            <div class="four-action-row">
+            <div class="four-secondary-metrics">
+                <p class="four-tag">Kadens <strong data-cadence></strong></p>
+                <p class="four-rhythm" data-rhythm hidden></p>
+                <p class="four-hint" data-power hidden></p>
+            </div>
+            <p class="four-cue" data-cue></p>
+            <p class="four-load" data-load></p>
+            ${session.failed ? '<button class="four-primary" data-action="continue">Fortsett manuelt</button>' : ''}
+            </div>
+        </div>`;
+    }
+
     ride(session) {
+        if(session.kind === 'workout') return this.workoutRide(session);
         const { phase, index } = session.current;
         const setup = session.kind === 'setup';
         return `<div class="four-board" data-hard="${phase.hard === true}" data-paused="${!session.running}">
@@ -453,6 +630,7 @@ class FourByFourSession extends HTMLElement {
         const session = this.session;
         this.innerHTML = `${session ? (session.finished ? this.finish(session) : this.ride(session)) : this.lobby()}
             <p class="four-error" role="alert">${escapeHtml(this.error || '')}</p>`;
+        if(session && !session.finished) session.paintedGraphSecond = -1;
         if(session && !session.finished) this.paint();
         if(focus) this.querySelector(`[data-action="${focus}"], [name="${focus}"]`)?.focus();
     }
@@ -477,6 +655,10 @@ class FourByFourSession extends HTMLElement {
             else if(remaining <= 120 && remaining > 105) cue = 'Halvveis i draget. Fortsett jevnt!';
         } else if(session.completed && remaining > phase.seconds - 15) {
             cue = `Drag ${session.completed} i boks! Trå rolig.`;
+        }
+        if(session.kind === 'workout') {
+            this.paintWorkout(session, current, cue);
+            return;
         }
         this.querySelector('[data-time]').textContent = clockText(remaining);
         this.querySelector('[data-cue]').textContent = cue;
@@ -516,6 +698,116 @@ class FourByFourSession extends HTMLElement {
         power.textContent = showPower
             ? `Fra rulla: ${watts} W${!phase.tune && comparable ? ` · ca. ${comparable} W i oppsettet` : ' · bare til sammenligning'}` : '';
         power.hidden = !showPower;
+    }
+
+    paintWorkout(session, current, cue) {
+        const { phase, remaining } = current;
+        const watts = this.livePower();
+        const rpm = this.liveCadence();
+        const target = this.rider.setup.targetPower;
+        const [low, high] = targetRange(target);
+        const progress = phase.number
+            ? targetProgress(session.targetSamples[phase.number] ?? [], target)
+            : null;
+        const elapsed = Math.floor(session.clock.seconds());
+        const currentProgress = progress ?? targetProgress([], target);
+        const next = session.phases[current.index + 1];
+        this.querySelector('[data-live-power]').textContent = watts === null ? '--' : Math.round(watts);
+        this.querySelector('[data-time]').textContent = clockText(remaining);
+        this.querySelector('[data-zone]').textContent = `Igjen i ${phase.hard ? 'høy' : 'lav'}`;
+        this.querySelector('[data-phase-name]').textContent = phase.label;
+        this.querySelector('[data-zone-pill]').textContent = phase.hard ? 'Høy' : 'Lav';
+        this.querySelector('[data-drag]').textContent = phase.number || session.completed || 0;
+        this.querySelector('[data-drag-summary]').textContent =
+            `Drag ${phase.number || session.completed || 0} av 4`;
+        this.querySelector('[data-next]').textContent = next
+            ? `Neste: ${next.label.toLowerCase()}${next.number ? ` ${next.number}` : ''}` : 'Neste: mål';
+        this.querySelector('[data-cue]').textContent = cue;
+        this.querySelector('[data-target-range]').textContent = `${low}–${high} W`;
+        this.querySelector('[data-target-low]').textContent = low;
+        this.querySelector('[data-target-high]').textContent = high;
+        const reading = this.querySelector('[data-target-reading]');
+        reading.textContent = watts === null ? 'Ingen effekt' : `${Math.round(watts)} W`;
+        const ball = this.querySelector('[data-target-ball]');
+        ball.hidden = watts === null;
+        if(watts !== null) {
+            const meterMin = low - 60;
+            const meterMax = high + 60;
+            const position = Math.max(0, Math.min(100, (watts - meterMin) / (meterMax - meterMin) * 100));
+            ball.style.left = `${position}%`;
+        }
+        const targetStatus = this.querySelector('[data-target-status]');
+        const targetProgressBar = this.querySelector('[data-target-progress]');
+        targetProgressBar.style.width = `${currentProgress.percent}%`;
+        targetStatus.textContent = currentProgress.complete
+            ? 'Draget i boks!'
+            : phase.hard
+                ? `${clockText(currentProgress.inside)} / 4:00 (${currentProgress.percent}%)`
+                : 'Venter på hardt drag';
+        targetStatus.classList.toggle('four-success', currentProgress.complete);
+        this.querySelector('[data-target-copy]').textContent = currentProgress.complete
+            ? 'Fullført innen målområdet · belønning opptjent'
+            : progress?.missed ? 'Én eller flere sekunder utenfor målet' : 'Hold hele fireminuttersdraget i sonen';
+
+        [...this.querySelectorAll('[data-result]')].forEach(item => {
+            const number = Number(item.dataset.result);
+            const result = targetProgress(session.targetSamples[number] ?? [], target);
+            const finished = (session.completed ?? 0) >= number;
+            const complete = result.complete;
+            item.classList.toggle('four-result--active', phase.number === number);
+            item.classList.toggle('four-result--complete', complete);
+            item.classList.toggle('four-result--missed', finished && !complete);
+            item.querySelector('i').textContent = complete ? '✓' : finished ? '×' : '';
+            item.setAttribute('aria-label', `Drag ${number}: ${complete ? 'gjennomført innen målområdet' : finished ? 'ikke gjennomført innen målområdet' : 'ikke startet'}`);
+        });
+
+        const cadence = this.querySelector('[data-cadence]');
+        cadence.textContent = rpm === null ? 'Inget kadenssignal' : `${Math.round(rpm)} rpm`;
+        cadence.classList.toggle('four-no-signal', rpm === null);
+        const range = cadenceRange(session.cadenceTarget);
+        const rhythm = this.querySelector('[data-rhythm]');
+        rhythm.textContent = range ? `Sikt på ${rangeText(range)}` : '';
+        rhythm.hidden = !rhythm.textContent;
+        const load = this.querySelector('[data-load]');
+        load.textContent = session.automatic
+            ? `Rulle: ${levelText(session.levels[phase.hard ? 'hard' : 'easy'])}${session.confirmed ? '' : ' · sender …'}`
+            : 'Manuelt · bruk girene';
+        const comparable = this.rider.setup?.powerReference?.[
+            session.running && phase.hard ? 'hard' : 'easy'
+        ];
+        const power = this.querySelector('[data-power]');
+        power.textContent = watts !== null && comparable && controllable.isConnected()
+            && session.trainerId === controllable.getId()
+            && this.rider.setup.powerReference?.trainerId === session.trainerId
+            ? `${Math.round(watts)} W · ca. ${comparable} W i oppsettet` : '';
+        power.hidden = !power.textContent;
+
+        const position = session.clock.seconds() / duration(session.phases) * 1000;
+        this.querySelector('[data-now-line]').setAttribute('x1', position.toFixed(1));
+        this.querySelector('[data-now-line]').setAttribute('x2', position.toFixed(1));
+
+        if(session.paintedGraphSecond !== elapsed) {
+            session.paintedGraphSecond = elapsed;
+            const powerValues = session.history.map(sample => sample.power).filter(Number.isFinite);
+            const powerMin = Math.min(80, low - 30, ...powerValues.map(value => value - 20));
+            const powerMax = Math.max(260, high + 30, ...powerValues.map(value => value + 20));
+            this.querySelector('[data-power-line]').setAttribute(
+                'd', chartPath(session.history, 'power', 35, 165, powerMin, powerMax));
+            this.querySelector('[data-cadence-line]').setAttribute(
+                'd', chartPath(session.history, 'cadence', 210, 250, 60, 120));
+            const targetY = 165 - (high - powerMin) / (powerMax - powerMin) * 130;
+            const targetHeight = Math.max(2, (high - low) / (powerMax - powerMin) * 130);
+            const band = this.querySelector('[data-target-band]');
+            band.setAttribute('y', targetY.toFixed(1));
+            band.setAttribute('height', targetHeight.toFixed(1));
+
+            const quiz = quizAt(elapsed);
+            const segmentRemaining = 5 - elapsed % 5;
+            this.querySelector('[data-quiz-prompt]').textContent = quiz.showAnswer ? 'Hovedstaden er' : 'Hva er hovedstaden i';
+            this.querySelector('[data-quiz-value]').textContent = quiz.showAnswer ? quiz.capital : quiz.country;
+            this.querySelector('[data-quiz-kind]').textContent =
+                `${quiz.showAnswer ? 'Svar' : 'Spørsmål'} · ${quiz.showAnswer ? 'neste' : 'svar'} om ${segmentRemaining} sek.`;
+        }
     }
 }
 

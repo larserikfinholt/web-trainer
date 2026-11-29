@@ -15,9 +15,11 @@ bygger på Auukis Bluetooth-stack, fysikkmodell, FIT-koder og innstillinger. Se
 
 **4×4 intervaller**
 * Velg en av to lokale ryttere. Hver rytter gjør et fem minutters oppsett én gang: finn en naturlig tråkkerytme, bruk girene først til å finne lett og hardt tempo, og juster rullemotstanden hvis ingen gir passer. Før du lagrer, bekrefter du at det harde nivået føles gjentakbart. Oppsett kan gjentas når som helst; det er ikke en FTP-test.
-* Økta varer i 36 minutter: 6 min oppvarming, fire 4-minutters drag med 3 min aktiv pause mellom, og 5 min nedtrapping. Store tall viser tid og kadens når den er tilgjengelig. Grafen viser planlagt innsats, ikke målt watt.
+* Økta varer i 36 minutter: 6 min oppvarming, fire 4-minutters drag med 3 min aktiv pause mellom, og 5 min nedtrapping. Store tall viser live effekt, tid igjen i høy/lav sone og dragnummer. En samlet graf viser målt effekt, kadens, intervallene og nå-posisjon.
+* Velg et målområde per rytter, for eksempel 195–205 W. Målet kan justeres ±5 W både før og under økta uten å endre rullemotstanden. Fremdrift vises for hvert drag, og et fullt belønningsmerke gis når alle 240 aktive sekunder holdes innenfor området. Manglende eller gamle effektsignal teller ikke som måloppnåelse.
+* Et lite land-og-hovedsteder-felt nederst til høyre bytter automatisk mellom spørsmål i 5 sekunder og svar i 5 sekunder, uten svaralternativer eller trykking.
 * Automatisk belastning brukes når Bluetooth-rulla støtter og bekrefter FTMS-motstand. Ellers følger du grafen og justerer med gir eller belastningshjul. Ingen separat wattmåler eller pulsbelte er nødvendig. Rytteroppsettet lagres i nettleseren, separat fra løypehistorikken.
-* Bruk de samme girene og følg din lagrede kadens, ikke farten. Måler rulla watt, kan den vise en referanse fra oppsettet for samme rulle; dette er ikke et mål du må treffe.
+* Bruk de samme girene og følg din lagrede kadens, ikke farten. Måler rulla watt, kan referansen fra oppsettet foreslå startverdien for målområdet. Dette er et valgfritt styringshjelpemiddel, ikke en FTP-test.
 
 **Velg løype**
 * Tre fiktive rundløyper med forhåndsvisning, lengde, høydemeter og høydeprofil:

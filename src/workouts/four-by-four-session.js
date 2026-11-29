@@ -16,12 +16,60 @@ const WORKOUT = [
 
 const PROFILE_KEY = 'four-by-four:profiles:v1';
 const DEFAULTS = [{ id: 'one', name: 'Syklist 1' }, { id: 'two', name: 'Syklist 2' }];
+const TARGET_HALF_WIDTH = 5;
+const TARGET_STEP = 5;
+const COUNTRY_CAPITALS = [
+    ['Norge', 'Oslo'],
+    ['Portugal', 'Lisboa'],
+    ['Island', 'Reykjavík'],
+    ['Canada', 'Ottawa'],
+    ['Japan', 'Tokyo'],
+    ['Kenya', 'Nairobi'],
+    ['Chile', 'Santiago'],
+    ['Marokko', 'Rabat'],
+    ['Vietnam', 'Hanoi'],
+    ['New Zealand', 'Wellington'],
+];
 
 const isRiderCadence = value => Number.isInteger(value) && value >= 30 && value <= 130;
 const isReferencePower = value => Number.isInteger(value) && value > 0;
+const isTargetPower = value => Number.isInteger(value) && value >= 20 && value <= 2000;
 
 function cadenceRange(target) {
     return isRiderCadence(target) ? [target - 4, target + 4] : null;
+}
+
+function targetRange(center) {
+    return isTargetPower(center) ? [center - TARGET_HALF_WIDTH, center + TARGET_HALF_WIDTH] : null;
+}
+
+function adjustTarget(center, steps) {
+    if(!isTargetPower(center) || !Number.isInteger(steps)) return null;
+    return Math.max(20, Math.min(2000, center + steps * TARGET_STEP));
+}
+
+function targetProgress(samples, center) {
+    const range = targetRange(center);
+    if(!range) return null;
+    const observed = Array.from(
+        { length: Math.min(samples.length, 240) },
+        (_, index) => samples[index],
+    );
+    const inside = observed.reduce((total, value) =>
+        total + (Number.isFinite(value) && value >= range[0] && value <= range[1] ? 1 : 0), 0);
+    return {
+        inside,
+        elapsed: observed.length,
+        percent: Math.floor(inside / 240 * 100),
+        complete: observed.length === 240 && inside === 240,
+        missed: observed.some(value => !Number.isFinite(value) || value < range[0] || value > range[1]),
+    };
+}
+
+function quizAt(seconds) {
+    const elapsed = Math.max(0, Math.floor(seconds));
+    const [country, capital] = COUNTRY_CAPITALS[Math.floor(elapsed / 10) % COUNTRY_CAPITALS.length];
+    return { country, capital, showAnswer: elapsed % 10 >= 5 };
 }
 
 function sampleReference(samples, reading, now) {
@@ -48,7 +96,7 @@ function readProfiles(storage) {
             setup.easy >= -1000 && setup.hard <= 1000 && setup.hard > setup.easy);
         const preferences = { name: name || fallback.name, setup: null };
         if(valid) {
-            const { mode, trainerId, easy, hard, cadence, powerReference } = setup;
+            const { mode, trainerId, easy, hard, cadence, powerReference, targetPower } = setup;
             preferences.setup = mode === 'auto' ? { mode, trainerId, easy, hard } : { mode };
             if(isRiderCadence(cadence)) preferences.setup.cadence = cadence;
             if(typeof powerReference?.trainerId === 'string' && powerReference.trainerId) {
@@ -57,6 +105,11 @@ function readProfiles(storage) {
                     .map(level => [level, powerReference[level]]));
                 if(Object.keys(levels).length) preferences.setup.powerReference = { trainerId: powerReference.trainerId, ...levels };
             }
+            if(isTargetPower(targetPower)) preferences.setup.targetPower = targetPower;
+            else if(isReferencePower(preferences.setup.powerReference?.hard)) {
+                preferences.setup.targetPower = preferences.setup.powerReference.hard;
+            }
+            else preferences.setup.targetPower = 200;
         }
         return { ...fallback, ...preferences };
     });
@@ -74,7 +127,7 @@ function atTime(phases, seconds) {
     let start = 0;
     for(const [index, phase] of phases.entries()) {
         if(seconds < start + phase.seconds) {
-            return { phase, index, remaining: Math.ceil(start + phase.seconds - seconds) };
+            return { phase, index, start, elapsed: Math.max(0, seconds - start), remaining: Math.ceil(start + phase.seconds - seconds) };
         }
         start += phase.seconds;
     }
@@ -123,4 +176,8 @@ function resistanceQueue({ send, onResult }) {
     };
 }
 
-export { SETUP, WORKOUT, atTime, cadenceRange, duration, nextLevel, readProfiles, referenceValue, resistanceQueue, sampleReference, saveProfiles, timer };
+export {
+    COUNTRY_CAPITALS, SETUP, TARGET_HALF_WIDTH, TARGET_STEP, WORKOUT, adjustTarget, atTime,
+    cadenceRange, duration, nextLevel, quizAt, readProfiles, referenceValue, resistanceQueue,
+    sampleReference, saveProfiles, targetProgress, targetRange, timer,
+};

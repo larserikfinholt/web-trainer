@@ -16,6 +16,8 @@ four-by-four-session {
     --four-accent: #d3ff74;
 }
 
+four-by-four-session:has(.four-board--dashboard) { max-width: 92rem; }
+
 four-by-four-session h1, four-by-four-session h2, four-by-four-session p {
     margin: 0;
 }
@@ -25,6 +27,18 @@ four-by-four-session h1 {
     font-size: clamp(2.4rem, 7vw, 6rem);
     line-height: 1;
     letter-spacing: -.05em;
+}
+
+.four-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
 }
 
 four-by-four-session h2 { font-size: clamp(1.5rem, 4vw, 2.7rem); margin-block: 1rem; }
@@ -123,6 +137,219 @@ four-by-four-session .four-primary, four-by-four-session [aria-pressed="true"] {
 .four-cadence svg { display: block; width: 100%; max-height: 3.5rem; }
 .four-cadence:has(.four-no-signal) svg { visibility: hidden; }
 .four-tag [data-next] { float: right; text-transform: none; color: #f5fafc; letter-spacing: 0; }
+
+.four-target-setup {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    max-width: 42rem;
+    margin-top: 1rem;
+    padding: 1rem;
+    border: 1px solid #617582;
+    border-radius: 1rem;
+    background: #1d2a34;
+}
+
+.four-target-setup strong { font-size: clamp(1.5rem, 4vw, 2.4rem); }
+.four-target-adjust { display: inline-flex; gap: .35rem; }
+.four-target-adjust button { min-height: 2.5rem; padding: .35rem .7rem; }
+
+.four-board--dashboard {
+    --four-panel: #101922;
+    --four-panel-border: #455967;
+    --four-power: #9bf47e;
+    --four-cadence-line: #82c7ff;
+    font-variant-numeric: tabular-nums;
+}
+
+.four-top-controls { display: flex; gap: .6rem; }
+.four-board--dashboard .four-top { margin-bottom: .75rem; }
+.four-board--dashboard .four-top button { min-height: 2.7rem; font-size: 1rem; }
+
+.four-metrics {
+    display: grid;
+    grid-template-columns: 1fr 1.2fr 1fr;
+    gap: clamp(.6rem, 2vw, 1.3rem);
+    min-height: 12rem;
+}
+
+.four-metric {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+    padding: clamp(.8rem, 2vw, 1.4rem);
+    border-radius: 1rem;
+    background: var(--four-panel);
+    overflow: hidden;
+}
+
+.four-metric + .four-metric::before {
+    content: "";
+    position: absolute;
+    inset-block: 1.4rem;
+    left: 0;
+    width: 1px;
+    background: var(--four-panel-border);
+}
+
+.four-metric--power strong,
+.four-metric--interval strong {
+    color: var(--four-power);
+    font-size: clamp(5rem, 12vw, 9.5rem);
+    font-weight: 900;
+    line-height: .85;
+    letter-spacing: -.07em;
+}
+
+.four-metric--power span,
+.four-metric--interval span {
+    margin-left: .5rem;
+    font-size: clamp(1.2rem, 2.8vw, 2.5rem);
+    font-weight: 800;
+}
+
+.four-metric--clock { text-align: center; }
+.four-metric--clock [data-phase-name] { color: #adbec8; font-weight: 750; }
+.four-metric--clock .four-clock { display: block; font-size: clamp(4rem, 9vw, 8.2rem); }
+.four-zone-pill {
+    align-self: center;
+    margin-top: .45rem;
+    padding: .25rem 1.4rem;
+    border-radius: 999px;
+    background: #315b49;
+    color: #c9ffd8;
+    font-weight: 900;
+    text-transform: uppercase;
+}
+
+.four-board--dashboard[data-hard="true"] .four-zone-pill {
+    background: #77401f;
+    color: #ffe0c8;
+}
+
+.four-metric--interval { text-align: center; }
+.four-metric--interval > div { display: flex; align-items: baseline; justify-content: center; }
+.four-metric--interval small { margin-top: .35rem; color: #b8c8d1; font-size: .95rem; }
+
+.four-goal-strip {
+    display: grid;
+    grid-template-columns: minmax(10rem, .8fr) minmax(13rem, 1.25fr) minmax(14rem, 1.1fr) auto;
+    align-items: center;
+    gap: 1rem;
+    margin-top: .8rem;
+    padding: 1rem;
+    border: 2px solid var(--four-panel-border);
+    border-radius: 1rem;
+    background: var(--four-panel);
+}
+
+.four-goal-title strong { display: block; margin: .15rem 0 .55rem; font-size: clamp(1.7rem, 3.5vw, 2.6rem); }
+.four-target-meter { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .55rem; font-weight: 800; }
+.four-target-track {
+    position: relative;
+    height: 1rem;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #435665 0 46%, #78c56a 46% 54%, #435665 54%);
+}
+.four-target-track b {
+    position: absolute;
+    top: 50%;
+    width: 1.2rem;
+    height: 1.2rem;
+    border: 3px solid #101922;
+    border-radius: 50%;
+    background: white;
+    box-shadow: 0 0 0 2px var(--four-accent);
+    transform: translate(-50%, -50%);
+}
+.four-target-meter [data-target-reading] { grid-column: 1 / -1; text-align: center; color: #f5fafc; }
+.four-goal-progress > p { color: #d8e4ea; font-size: .95rem; }
+.four-goal-progress > strong { display: block; margin-top: .25rem; font-size: 1rem; }
+.four-progress-track { height: .75rem; margin-top: .45rem; border-radius: 99px; background: #304552; overflow: hidden; }
+.four-progress-track i { display: block; width: 0; height: 100%; background: #5ac7f2; }
+.four-success { color: #d3ff74; }
+
+.four-results { display: flex; gap: .65rem; margin: 0; padding: 0; list-style: none; }
+.four-results li {
+    display: grid;
+    justify-items: center;
+    gap: .2rem;
+    min-width: 2.2rem;
+    color: #9aacb6;
+    font-weight: 800;
+}
+.four-results li > span {
+    display: grid;
+    place-items: center;
+    width: 2.2rem;
+    height: 2.2rem;
+    border: 2px solid #50636e;
+    border-radius: 50%;
+    background: #202d36;
+}
+.four-results li > i { min-height: 1em; color: #d3ff74; }
+.four-results .four-result--active > span { border-color: var(--four-accent); color: white; }
+.four-results .four-result--complete > span { border-color: #d3ff74; background: #b4ef5f; color: #152009; }
+.four-results .four-result--missed > span { border-color: #d07854; background: #593322; color: #ffe0d2; }
+
+.four-history-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem);
+    gap: .8rem;
+    margin-top: .8rem;
+}
+
+.four-history, .four-quiz {
+    min-width: 0;
+    border: 2px solid var(--four-panel-border);
+    border-radius: 1rem;
+    background: var(--four-panel);
+}
+
+.four-history { padding: .7rem 1rem .45rem; }
+.four-chart-labels { display: flex; align-items: center; justify-content: space-between; font-weight: 850; }
+.four-legend { display: flex; align-items: center; gap: .4rem; color: #c9d7de; font-size: .85rem; font-weight: 700; }
+.four-legend i { width: 1.4rem; height: .22rem; background: var(--four-power); }
+.four-legend .four-legend-cadence { background: var(--four-cadence-line); }
+.four-chart-stage { min-height: 14rem; }
+.four-chart { display: block; width: 100%; height: 15rem; overflow: visible; }
+.four-chart-grid line { stroke: #344550; stroke-width: 1; }
+.four-chart-phase { fill: #1d2c36; opacity: .75; }
+.four-chart-phase--hard { fill: #2a4037; }
+.four-chart path { fill: none; vector-effect: non-scaling-stroke; stroke-width: 3; }
+.four-chart-power { stroke: var(--four-power); }
+.four-chart-cadence { stroke: var(--four-cadence-line); }
+.four-target-band { fill: #d3ff74; opacity: .14; }
+.four-chart-now { stroke: #f5fafc; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.four-chart text { fill: #aebfc8; font-size: 18px; font-weight: 750; }
+
+.four-quiz {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 15rem;
+    padding: 1.25rem;
+    background: linear-gradient(145deg, #172633, #111b23);
+}
+.four-quiz-label { color: var(--four-accent); font-size: .9rem; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; }
+.four-quiz-prompt { margin-top: 1rem !important; color: #adbec8; font-size: 1rem; }
+.four-quiz strong { display: block; margin: .25rem 0 .6rem; color: #f5fafc; font-size: clamp(2rem, 4vw, 3.2rem); line-height: 1; overflow-wrap: anywhere; }
+.four-quiz [data-quiz-kind] { color: #78919f; font-size: .85rem; }
+
+.four-action-row {
+    display: grid;
+    grid-template-columns: minmax(12rem, 1fr) minmax(16rem, 2fr) minmax(10rem, 1fr);
+    align-items: center;
+    gap: 1rem;
+    margin-top: .8rem;
+}
+.four-action-row .four-cue { padding: 0; text-align: center; }
+.four-action-row .four-load { text-align: right; }
+.four-action-row .four-tag { font-size: 1rem; }
+.four-secondary-metrics [data-cadence] { margin-left: .4rem; color: #a9eaff; white-space: nowrap; }
 .four-profile {
     display: flex;
     position: relative;
@@ -159,19 +386,65 @@ four-by-four-session .four-primary, four-by-four-session [aria-pressed="true"] {
 .four-hint, .four-error { font-size: clamp(1rem, 2vw, 1.25rem); color: #d9e8ef; }
 .four-error:not(:empty) { color: #ffcca7; padding-top: .75rem; }
 
+@media (max-width: 1000px) {
+    .four-goal-strip { grid-template-columns: 1fr 1.5fr; }
+    .four-results { grid-column: 2; justify-self: end; }
+}
+
+@media (max-width: 800px) {
+    .four-history-layout { grid-template-columns: minmax(0, 1fr); }
+    .four-quiz {
+        min-height: 0;
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        align-items: baseline;
+        justify-items: start;
+        gap: .7rem;
+    }
+    .four-quiz .four-quiz-prompt { margin: 0 !important; }
+    .four-quiz strong { margin: 0; font-size: 2rem; }
+    .four-quiz [data-quiz-kind] { grid-column: 2 / -1; }
+}
+
+@media (max-width: 680px) {
+    .four-metrics { grid-template-columns: 1fr 1fr; min-height: auto; }
+    .four-metric--clock { grid-column: 1 / -1; grid-row: 1; min-height: 10rem; }
+    .four-metric--power { grid-row: 2; }
+    .four-metric--interval { grid-row: 2; }
+    .four-metric--power strong, .four-metric--interval strong { font-size: clamp(4rem, 17vw, 6rem); }
+    .four-goal-strip { grid-template-columns: 1fr; }
+    .four-results { grid-column: auto; justify-self: start; }
+    .four-target-setup { align-items: flex-start; flex-direction: column; }
+    .four-action-row { grid-template-columns: 1fr; }
+    .four-action-row .four-cue, .four-action-row .four-load { text-align: left; }
+    .four-chart-stage { min-height: 11rem; }
+    .four-chart { height: 12rem; }
+}
+
 @media (max-width: 520px) {
     .four-main { grid-template-columns: 1fr; gap: .5rem; }
     .four-cadence { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .5rem; }
     .four-cadence svg { width: 4rem; grid-column: 3; grid-row: 1; }
     .four-rhythm { grid-column: 1 / -1; }
+    .four-board--dashboard .four-top { align-items: flex-start; }
+    .four-top-controls { flex-direction: column; align-items: stretch; }
+    .four-board--dashboard .four-top button { min-height: 2.2rem; padding: .4rem .65rem; }
+    .four-quiz { grid-template-columns: 1fr; gap: .25rem; }
+    .four-quiz [data-quiz-kind] { grid-column: auto; }
+    .four-history, .four-quiz, .four-goal-strip { border-radius: .75rem; }
 }
 
 @media (orientation: landscape) and (max-height: 550px) {
     .four-clock { font-size: clamp(4rem, 16vh, 6rem); }
     .four-board h1 { font-size: clamp(2rem, 9vh, 3rem); }
     .four-board .four-top, .four-main { margin-bottom: .4rem; }
+    .four-board--dashboard { font-size: .85rem; }
+    .four-metrics { min-height: 8rem; }
+    .four-metric--clock .four-clock { font-size: 4rem; }
+    .four-metric--power strong, .four-metric--interval strong { font-size: 5rem; }
+    .four-chart { height: 11rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    #four-by-four-page { transition: none; }
+    #four-by-four-page, .four-progress-track i, .four-target-track b { transition: none; }
 }
