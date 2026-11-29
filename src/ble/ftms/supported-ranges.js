@@ -61,8 +61,8 @@ function ResistanceRange() {
         const buffer = new ArrayBuffer(length);
         const view   = new DataView(buffer);
 
-        view.setUint16(0, min, true);
-        view.setUint16(2, max, true);
+        view.setInt16(0, min, true);
+        view.setInt16(2, max, true);
         view.setUint16(4, inc, true);
 
         return view.buffer;
@@ -72,9 +72,9 @@ function ResistanceRange() {
         // (0x) 00-00-E8-03-01-00
         // (10) [0, 0, 232, 3, 1, 0]
         // 0, 1000, 1
-        const min = dataview.getUint16(0, dataview, true);
-        const max = dataview.getUint16(2, dataview, true);
-        const inc = dataview.getUint16(4, dataview, true);
+        const min = dataview.getInt16(0, true);
+        const max = dataview.getInt16(2, true);
+        const inc = dataview.getUint16(4, true);
 
         return { min, max, inc };
     }

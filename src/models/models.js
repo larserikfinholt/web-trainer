@@ -318,7 +318,7 @@ class Mode extends Model {
 
 class Page extends Model {
     postInit(args) {
-        this.values = ['race', 'settings', 'home', 'workouts'];
+        this.values = ['race', 'four-by-four', 'settings', 'home', 'workouts'];
     }
     defaultValue() { return 'race'; }
     defaultIsValid(value) { return this.values.includes(value); }

@@ -9,8 +9,10 @@ import { Service } from '../service.js';
 import { Characteristic } from '../characteristic.js';
 import { indoorBikeData as indoorBikeDataParser } from './indoor-bike-data.js';
 import { control as controlParser } from './control-point.js';
+import { supported } from './supported-ranges.js';
 
 function FTMS(args = {}) {
+    let resistanceResponse;
 
     // config
     const onData = args.onData;
@@ -32,6 +34,9 @@ function FTMS(args = {}) {
         // but that can happen only when a response has been received from
         // the control point characteristic
         control.release();
+        if(msg.requestCode === controlParser.resistanceTarget.opCode) {
+            resistanceResponse?.(msg.resultCode === 1);
+        }
     }
 
     async function protocol() {
@@ -115,6 +120,32 @@ function FTMS(args = {}) {
         );
         return res;
     }
+
+    async function readResistanceRange() {
+        const characteristic = await gattService.getCharacteristic(uuids.supportedResistanceLevelRange);
+        const { min, max, inc } = supported.resistanceRange.decode(await characteristic.readValue());
+        return { min, max, step: inc };
+    }
+
+    async function setConfirmedResistance(resistance) {
+        const control = service.characteristics.control;
+        if(!control?.isReady() || resistanceResponse) return false;
+
+        control.block();
+        let timeout;
+        const response = new Promise(resolve => {
+            resistanceResponse = resolve;
+            timeout = setTimeout(() => resolve(false), 1500);
+        });
+        try {
+            const write = control.write(controlParser.resistanceTarget.encode({ resistance }));
+            return await Promise.race([response, write.then(ok => ok ? response : false)]);
+        } finally {
+            clearTimeout(timeout);
+            resistanceResponse = undefined;
+            control.release();
+        }
+    }
     // end methods
 
     // expose public methods and properties
@@ -125,6 +156,8 @@ function FTMS(args = {}) {
         setSimulation,
         setPowerTarget,
         setResistanceTarget,
+        readResistanceRange,
+        setConfirmedResistance,
     });
 }
 

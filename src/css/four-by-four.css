@@ -1,0 +1,177 @@
+#four-by-four-page {
+    min-height: 100vh;
+    padding: 0;
+    background: radial-gradient(ellipse at top, #243946, #101820 62%);
+    color: #f5fafc;
+    text-align: left;
+}
+
+.wrapper:has(#four-by-four-page.active) .fixed-bottom { display: none; }
+
+four-by-four-session {
+    display: block;
+    max-width: 76rem;
+    margin: auto;
+    padding: clamp(1rem, 3vw, 2.5rem);
+    --four-accent: #d3ff74;
+}
+
+four-by-four-session h1, four-by-four-session h2, four-by-four-session p {
+    margin: 0;
+}
+
+four-by-four-session h1 {
+    font-weight: 850;
+    font-size: clamp(2.4rem, 7vw, 6rem);
+    line-height: 1;
+    letter-spacing: -.05em;
+}
+
+four-by-four-session h2 { font-size: clamp(1.5rem, 4vw, 2.7rem); margin-block: 1rem; }
+
+.four-top, .four-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .75rem;
+    margin-bottom: 1rem;
+}
+
+.four-top { justify-content: space-between; }
+.four-actions { margin-top: 1rem; }
+
+four-by-four-session button, four-by-four-session input {
+    border: 1px solid #8197a4;
+    border-radius: .75rem;
+    background: #23333f;
+    color: #f5fafc;
+    font: inherit;
+    font-weight: 750;
+    font-size: clamp(1rem, 2.5vw, 1.35rem);
+    padding: .65rem 1rem;
+    min-height: 3rem;
+}
+
+four-by-four-session button { cursor: pointer; }
+four-by-four-session button:disabled { opacity: .6; cursor: default; }
+four-by-four-session button:focus-visible, four-by-four-session input:focus-visible {
+    outline: 3px solid white;
+    outline-offset: 3px;
+}
+
+four-by-four-session .four-primary, four-by-four-session [aria-pressed="true"] {
+    background: var(--four-accent);
+    border-color: var(--four-accent);
+    color: #152009;
+}
+
+.four-riders {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    gap: .75rem;
+}
+
+.four-riders button { text-align: left; min-height: 5.5rem; overflow-wrap: anywhere; }
+.four-riders strong { display: block; font-size: clamp(1.35rem, 4vw, 2.3rem); }
+.four-riders small { font-size: 1rem; }
+.four-tag {
+    color: var(--four-accent);
+    font-size: clamp(.95rem, 2.4vw, 1.3rem);
+    text-transform: uppercase;
+    font-weight: 800;
+    letter-spacing: .06em;
+}
+
+.four-board[data-hard="true"][data-paused="false"] { --four-accent: #ffba73; }
+
+.four-main {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(10rem, 1fr);
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.four-clock {
+    color: var(--four-accent);
+    font-size: clamp(4.5rem, 16vw, 11rem);
+    font-variant-numeric: tabular-nums;
+    font-weight: 900;
+    line-height: .96;
+    letter-spacing: -.06em;
+}
+
+.four-cue { font-size: clamp(1.2rem, 3.2vw, 2.1rem); line-height: 1.2; padding-block: .5rem; }
+.four-cadence {
+    background: #212f3a;
+    border-radius: 1rem;
+    padding: .75rem;
+    color: #a9eaff;
+}
+.four-cadence [data-cadence] {
+    font-size: clamp(1.3rem, 4vw, 3rem);
+    font-weight: 850;
+    line-height: 1.15;
+    white-space: nowrap;
+}
+.four-cadence [data-cadence].four-no-signal {
+    font-size: clamp(1rem, 2.4vw, 1.5rem);
+    white-space: normal;
+}
+.four-rhythm { font-weight: 750; line-height: 1.3; }
+.four-load { font-size: clamp(1.05rem, 2.5vw, 1.45rem); font-weight: 750; font-variant-numeric: tabular-nums; }
+.four-cadence svg { display: block; width: 100%; max-height: 3.5rem; }
+.four-cadence:has(.four-no-signal) svg { visibility: hidden; }
+.four-tag [data-next] { float: right; text-transform: none; color: #f5fafc; letter-spacing: 0; }
+.four-profile {
+    display: flex;
+    position: relative;
+    align-items: flex-end;
+    height: clamp(4.5rem, 14vh, 10rem);
+    margin: .55rem 0;
+    border-bottom: 2px solid #8197a4;
+}
+
+.four-profile span {
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    height: 38%;
+    background: #41778b;
+    border-inline-end: 2px solid #17222c;
+    color: white;
+    font-size: clamp(1rem, 3vw, 2rem);
+    font-weight: 850;
+}
+
+.four-profile .four-high { height: 92%; background: #a4461d; }
+.four-profile .four-past { opacity: .57; }
+.four-profile .four-current { box-shadow: inset 0 0 0 3px var(--four-accent); }
+.four-profile i {
+    position: absolute;
+    left: var(--position, 0%);
+    top: 0;
+    bottom: 0;
+    border-left: 3px solid white;
+    pointer-events: none;
+}
+
+.four-hint, .four-error { font-size: clamp(1rem, 2vw, 1.25rem); color: #d9e8ef; }
+.four-error:not(:empty) { color: #ffcca7; padding-top: .75rem; }
+
+@media (max-width: 520px) {
+    .four-main { grid-template-columns: 1fr; gap: .5rem; }
+    .four-cadence { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .5rem; }
+    .four-cadence svg { width: 4rem; grid-column: 3; grid-row: 1; }
+    .four-rhythm { grid-column: 1 / -1; }
+}
+
+@media (orientation: landscape) and (max-height: 550px) {
+    .four-clock { font-size: clamp(4rem, 16vh, 6rem); }
+    .four-board h1 { font-size: clamp(2rem, 9vh, 3rem); }
+    .four-board .four-top, .four-main { margin-bottom: .4rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #four-by-four-page { transition: none; }
+}

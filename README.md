@@ -13,6 +13,12 @@ bygger på Auukis Bluetooth-stack, fysikkmodell, FIT-koder og innstillinger. Se
 
 ## Funksjoner
 
+**4×4 intervaller**
+* Velg en av to lokale ryttere. Hver rytter gjør et fem minutters oppsett én gang: finn en naturlig tråkkerytme, bruk girene først til å finne lett og hardt tempo, og juster rullemotstanden hvis ingen gir passer. Før du lagrer, bekrefter du at det harde nivået føles gjentakbart. Oppsett kan gjentas når som helst; det er ikke en FTP-test.
+* Økta varer i 36 minutter: 6 min oppvarming, fire 4-minutters drag med 3 min aktiv pause mellom, og 5 min nedtrapping. Store tall viser tid og kadens når den er tilgjengelig. Grafen viser planlagt innsats, ikke målt watt.
+* Automatisk belastning brukes når Bluetooth-rulla støtter og bekrefter FTMS-motstand. Ellers følger du grafen og justerer med gir eller belastningshjul. Ingen separat wattmåler eller pulsbelte er nødvendig. Rytteroppsettet lagres i nettleseren, separat fra løypehistorikken.
+* Bruk de samme girene og følg din lagrede kadens, ikke farten. Måler rulla watt, kan den vise en referanse fra oppsettet for samme rulle; dette er ikke et mål du må treffe.
+
 **Velg løype**
 * Tre fiktive rundløyper med forhåndsvisning, lengde, høydemeter og høydeprofil:
   * **Fjordrunden** – 4,2 km, 37 hm. Lett og rask, to små kneiker og én spurt.
