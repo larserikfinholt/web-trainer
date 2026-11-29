@@ -1,4 +1,7 @@
+import { buildFourByFourZwo } from './four-by-four.js';
+
 let workouts = [
+    buildFourByFourZwo(),
         `<workout_file>
     <author>Marinov</author>
     <name>Dijon</name>

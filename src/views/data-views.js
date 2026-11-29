@@ -856,6 +856,35 @@ class SlopeTargetControl extends PowerTargetControl {
 
 customElements.define('slope-target-control', SlopeTargetControl);
 
+class WorkoutIntensityControl extends DataView {
+    postInit() {
+        this.state = models.workoutIntensity.default;
+    }
+    config() {
+        this.prop = 'db:workoutIntensity';
+        this.$dec5  = this.querySelector('#intensity-dec-5');
+        this.$dec1  = this.querySelector('#intensity-dec-1');
+        this.$reset = this.querySelector('#intensity-reset');
+        this.$inc1  = this.querySelector('#intensity-inc-1');
+        this.$inc5  = this.querySelector('#intensity-inc-5');
+    }
+    subs() {
+        this.$dec5?.addEventListener('pointerup',  () => xf.dispatch('ui:workout-intensity-dec'), this.signal);
+        this.$dec1?.addEventListener('pointerup',  () => xf.dispatch('ui:workout-intensity-dec-fine'), this.signal);
+        this.$reset?.addEventListener('pointerup', () => xf.dispatch('ui:workout-intensity-reset'), this.signal);
+        this.$inc1?.addEventListener('pointerup',  () => xf.dispatch('ui:workout-intensity-inc-fine'), this.signal);
+        this.$inc5?.addEventListener('pointerup',  () => xf.dispatch('ui:workout-intensity-inc'), this.signal);
+        xf.sub(this.prop, this.onUpdate.bind(this), this.signal);
+    }
+    render() {
+        if(!this.$reset) return;
+        this.$reset.textContent = `${this.state}%`;
+        this.$reset.classList.toggle('modified', this.state !== models.workoutIntensity.default);
+    }
+}
+
+customElements.define('workout-intensity-control', WorkoutIntensityControl);
+
 
 class PowerValue extends DataView {
     getDefaults() {
@@ -1317,6 +1346,14 @@ class NavigationStack extends HTMLElement {
                         $view: document.querySelector(`#view--workouts-workouts`),
                         $link: document.querySelector(`#link--workouts-workouts`),
                     },
+                    fourByFour: {
+                        $view: document.querySelector(`#view--workouts-four-by-four`),
+                        $link: document.querySelector(`#link--workouts-four-by-four`),
+                    },
+                    tune: {
+                        $view: document.querySelector(`#view--workouts-tune`),
+                        $link: document.querySelector(`#link--workouts-tune`),
+                    },
                     editor: {
                         $view: document.querySelector(`#view--workouts-editor`),
                         $link: document.querySelector(`#link--workouts-editor`),
@@ -1361,6 +1398,14 @@ class NavigationStack extends HTMLElement {
 
         if(action === 'workouts:workouts') {
             this.switch('workouts', this.tabs.workouts.children);
+            return;
+        }
+        if(action === 'workouts:fourByFour') {
+            this.switch('fourByFour', this.tabs.workouts.children);
+            return;
+        }
+        if(action === 'workouts:tune') {
+            this.switch('tune', this.tabs.workouts.children);
             return;
         }
         if(action === 'workouts:editor') {

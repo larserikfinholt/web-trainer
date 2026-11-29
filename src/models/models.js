@@ -17,6 +17,8 @@ import { fit } from '../fit/fit.js';
 
 import { Device, Status, ControlMode, } from '../ble/enums.js';
 import { TimerStatus, EventType, } from '../activity/enums.js';
+import { WorkoutIntensity } from './workout-intensity.js';
+import { GamificationEngine } from './gamification.js';
 
 class Model {
     constructor(args = {}) {
@@ -196,6 +198,7 @@ class Sources extends Model {
             autoPause:    true,
             autoStart:    true,
             theme:        'DARK',
+            ftpCalibrated: false,
 
             // data tile settings
             // ['power1s', 'power3s']
@@ -315,9 +318,9 @@ class Mode extends Model {
 
 class Page extends Model {
     postInit(args) {
-        this.values = ['settings', 'home', 'workouts'];
+        this.values = ['race', 'settings', 'home', 'workouts'];
     }
-    defaultValue() { return 'home'; }
+    defaultValue() { return 'race'; }
     defaultIsValid(value) { return this.values.includes(value); }
 }
 
@@ -565,13 +568,14 @@ class Activity extends Model {
     name = 'activity';
     postInit(args) {
         this.api = args.api;
-        this.capacity = 7;
+        // Keep history; the old limit of 7 silently deleted older .fit files.
+        this.capacity = 500;
     }
     defaultValue() { return []; }
     createFromCurrent(db) {
         const id = uuid();
         const blob = fileHandler.toBlob(this.encode(db));
-        const name = db.workout?.meta?.name ?? 'Powered by Auuki workout';
+        const name = db.raceActivityName ?? db.workout?.meta?.name ?? 'Powered by Auuki workout';
 
         const summary = {
             id,
@@ -1059,6 +1063,7 @@ function Session(args = {}) {
         db.resistanceTarget = 0;
         db.slopeTarget = 0;
         db.powerTarget = 0;
+        db.workoutIntensity = workoutIntensity.default;
         db.position_lat = 0;
         db.position_long = 0;
         db.altitude = virtualState.altitude;
@@ -1098,7 +1103,7 @@ function Session(args = {}) {
             speed:      speed,
             heart_rate: db.heartRate,
             distance:   db.distance,
-            grade:      db.slopeTarget,
+            grade:      exists(db.virtualGrade) ? db.virtualGrade : db.slopeTarget,
             altitude:   db.altitude,
             position_lat:                 db.position_lat,
             position_long:                db.position_long,
@@ -1510,7 +1515,7 @@ class VirtualState extends MetaProp {
     }
     onWeight(weight) {
         this.riderWeight = weight;
-        this.systemWeight = this.riderWeight + this.equipmentWeight;
+        this.mass = this.riderWeight + this.equipmentWeight;
     }
     onStarted() {
         this.lastUpdate = Date.now();
@@ -1528,9 +1533,13 @@ class VirtualState extends MetaProp {
             return;
         };
 
+        // In race mode the trainer gets an intensity-scaled grade, but the
+        // virtual speed must follow the real road.
+        const slope = exists(db.virtualGrade) ? db.virtualGrade : db.slopeTarget;
+
         const { speed, distance, altitude, ascent } = this.cycling.virtualSpeedCF({
             power:    db.power,
-            slope:    db.slopeTarget / 100,
+            slope:    slope / 100,
             distance: db.distance,
             altitude: db.altitude,
             ascent:   db.ascent,
@@ -1664,6 +1673,8 @@ const powerTarget = new PowerTarget({prop: 'powerTarget'});
 const resistanceTarget = new ResistanceTarget({prop: 'resistanceTarget'});
 const slopeTarget = new SlopeTarget({prop: 'slopeTarget'});
 const cadenceTarget = new CadenceTarget({prop: 'cadenceTarget'});
+const workoutIntensity = new WorkoutIntensity({prop: 'workoutIntensity'});
+const gamification = new GamificationEngine();
 const mode = new Mode({prop: 'mode'});
 const page = new Page({prop: 'page'});
 
@@ -1717,7 +1728,8 @@ let models = {
     resistanceTarget,
     slopeTarget,
     cadenceTarget,
-
+    workoutIntensity,
+    gamification,
     mode,
     page,
     ftp,

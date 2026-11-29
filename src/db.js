@@ -4,6 +4,7 @@ import { Sound } from './sound.js';
 import { idb } from './storage/idb.js';
 import { ControlMode, } from './ble/enums.js';
 import { TimerStatus, } from './activity/enums.js';
+import config from './models/config.js';
 
 // import { trainerMock } from './simulation-scripts.js';
 
@@ -54,6 +55,7 @@ let db = {
     resistanceTarget: models.resistanceTarget.default,
     slopeTarget: models.slopeTarget.default,
     cadenceTarget: models.cadenceTarget.default,
+    workoutIntensity: models.workoutIntensity.default,
 
     mode: models.mode.default,
     page: models.page.default,
@@ -76,6 +78,7 @@ let db = {
     workouts: [],
     workout: models.workout.default,
     workoutTextEvent: "",
+    gamification: models.gamification.getSnapshot(),
 
     // Activities
     activity: models.activity.default,
@@ -100,6 +103,17 @@ let db = {
 
     // Course
     courseIndex: 0,
+
+    // Race mode
+    virtualGrade: null,
+    raceSetup: {},
+    race: null,
+    raceMessage: null,
+    raceGhost: {available: false},
+    raceResult: null,
+    raceScreen: 'select',
+    raceActivityName: null,
+    rides: [],
 
     // Request ANT+ Device
     antSearchList: [],
@@ -266,6 +280,40 @@ xf.reg('ui:cadence-target-set', (cadenceTarget, db) => {
     db.cadenceTarget = models.cadenceTarget.set(cadenceTarget);
 });
 
+function applyScaledStepPower(db) {
+    if(!equals(db.workoutStatus, 'started')) return;
+    const step = db.workout?.intervals?.[db.intervalIndex]?.steps?.[db.stepIndex];
+    if(exists(step?.power)) {
+        const baseWatts = models.ftp.toAbsolute(step.power, db.ftp);
+        xf.dispatch('ui:power-target-set', models.workoutIntensity.scalePower(baseWatts, db.workoutIntensity));
+    }
+}
+
+xf.reg('ui:workout-intensity-set', (intensity, db) => {
+    db.workoutIntensity = models.workoutIntensity.set(intensity);
+    applyScaledStepPower(db);
+});
+xf.reg('ui:workout-intensity-inc', (_, db) => {
+    db.workoutIntensity = models.workoutIntensity.inc(db.workoutIntensity);
+    applyScaledStepPower(db);
+});
+xf.reg('ui:workout-intensity-dec', (_, db) => {
+    db.workoutIntensity = models.workoutIntensity.dec(db.workoutIntensity);
+    applyScaledStepPower(db);
+});
+xf.reg('ui:workout-intensity-inc-fine', (_, db) => {
+    db.workoutIntensity = models.workoutIntensity.incFine(db.workoutIntensity);
+    applyScaledStepPower(db);
+});
+xf.reg('ui:workout-intensity-dec-fine', (_, db) => {
+    db.workoutIntensity = models.workoutIntensity.decFine(db.workoutIntensity);
+    applyScaledStepPower(db);
+});
+xf.reg('ui:workout-intensity-reset', (_, db) => {
+    db.workoutIntensity = models.workoutIntensity.reset();
+    applyScaledStepPower(db);
+});
+
 xf.reg('ui:resistance-target-set', (resistanceTarget, db) => {
     db.resistanceTarget = models.resistanceTarget.set(resistanceTarget);
 });
@@ -334,6 +382,10 @@ xf.reg('ui:planned:select', (id, db) => {
 });
 xf.reg('ui:workout:remove', (id, db) => {
     db.workouts = models.workouts.remove(db.workouts, id);
+});
+xf.reg('ui:workout:add', (workout, db) => {
+    models.workouts.add(db.workouts, workout);
+    xf.dispatch('db:workouts', db);
 });
 xf.reg('ui:workout:upload', async function(files, db) {
     for(let file of Object.values(files)) {
@@ -429,12 +481,14 @@ xf.reg('app:start', async function(_, db) {
 
     db.sources = models.sources.set(models.sources.restore());
 
-    // IndexedDB Schema Version 3
-    await idb.start('store', 3, ['session', 'workouts', 'activity']);
+    // IndexedDB Schema Version 4: adds 'rides' (race history with per-second samples)
+    await idb.start('store', 4, ['session', 'workouts', 'activity', 'rides']);
     db.workouts = await models.workouts.restore();
     db.activity = await models.activity.restore();
     db.workout = models.workout.restore(db);
-    models.planned.restore();
+    if(!config.isOffline()) {
+        models.planned.restore();
+    }
 
     await models.session.restore(db);
     xf.dispatch('workout:restore');
@@ -451,7 +505,12 @@ xf.reg('app:start', async function(_, db) {
     const sound = Sound({volume: db.volume});
     sound.start();
 
-    models.api.start();
+    // storage is open and restored; modules that need IndexedDB start here
+    xf.dispatch('app:ready');
+
+    if(!config.isOffline()) {
+        models.api.start();
+    }
     // TODO: remove
     // xf.dispatch(`ui:page-set`, 'workouts');
 

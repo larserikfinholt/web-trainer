@@ -11,12 +11,11 @@
         <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
         <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
 
-        <title>Auuki indoor cycling app for workouts with structured training</title>
-        <meta name="description" content="indoor cycling app for workouts with smart trainers and power meters over bluetooth">
+        <title>Rundløype – indoor sykling på smart-rulle (basert på Auuki)</title>
+        <meta name="description" content="Rundløyper med bakker, spurter og ghost mot din forrige tur. Kobler til smart-rulle over Bluetooth. Basert på Auuki.">
 
-        <link rel="preconnect" href="https://fonts.gstatic.com">
-        <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet">
         <link href="css/flux.css" rel="stylesheet"/>
+        <link href="css/race.css" rel="stylesheet"/>
         <link rel="manifest" href="./manifest.webmanifest">
     </head>
 
@@ -35,7 +34,38 @@
             <navigation-stack>
             <page-group prop="page">
                 <compatibility-check></compatibility-check>
-                <div id="home-page" class="page active" page="home">
+                <div id="race-page" class="page active" page="race">
+                    <race-app>
+                        <div class="race-screen race-screen-select" data-screen="select">
+                            <header class="race-header">
+                                <div class="race-brand"><span class="race-brand-bar"></span>Rundløype</div>
+                                <div class="race-header-connections">
+                                    <workout-shortcut-btn class="race-nav-pill race-nav-pill--accent" page="workouts" nav="workouts:fourByFour" title="4×4 Intervalløkt">4×4</workout-shortcut-btn>
+                                    <workout-shortcut-btn class="race-nav-pill" page="workouts" nav="workouts:tune" title="Kalibrer FTP / Maksbelastning">Tune</workout-shortcut-btn>
+                                    <connection-switch for="ble:controllable" class="connection-switch race-conn">
+                                        <div class="connection-switch--indicator off"></div>
+                                        <div class="connection-switch--label">Rulle</div>
+                                    </connection-switch>
+                                    <connection-switch for="ble:heartRateMonitor" class="connection-switch race-conn">
+                                        <div class="connection-switch--indicator off"></div>
+                                        <div class="connection-switch--label">Puls</div>
+                                    </connection-switch>
+                                    <page-btn class="race-settings-btn" prop="page" effect="page-set" param="settings" title="Innstillinger">
+                                        <svg width="22" height="22"><use href="#icon--settings"></use></svg>
+                                    </page-btn>
+                                </div>
+                            </header>
+                            <race-select></race-select>
+                        </div>
+                        <div class="race-screen race-screen-ride" data-screen="ride">
+                            <race-ride></race-ride>
+                        </div>
+                        <div class="race-screen race-screen-result" data-screen="result">
+                            <race-result></race-result>
+                        </div>
+                    </race-app>
+                </div> <!-- end race-page -->
+                <div id="home-page" class="page" page="home">
                     <div id="home-page-wrapper">
 
                         <header class="connections-header page-header">
@@ -49,6 +79,7 @@
                                 <div class="connection-switch--label">HRM</div>
                             </connection-switch>
                         </header>
+                        <first-time-tune-banner id="first-time-tune-banner"></first-time-tune-banner>
 
                         <div class="data-tiles">
                             <div class="data-tile--small wide" id="data-tile--power-avg">
@@ -303,6 +334,7 @@
 
                         <div id="graph-workout" class="graph">
                             <workout-name id="current-workout-name" class="graph--heading"></workout-name>
+                            <workout-gamification id="workout-gamification"></workout-gamification>
                             <workout-graph class="workout--graph-cont" prop="workout" metric="ftp"></workout-graph>
                         </div>
 
@@ -380,6 +412,14 @@
                                         </slope-target-control>
                                     </div> <!-- end slope mode -->
                                 </tab-group>
+                                <workout-intensity-control id="workout-intensity-control" class="intensity-control">
+                                    <span class="intensity-control--label">Load</span>
+                                    <button id="intensity-dec-5" class="intensity-control--btn" type="button">-5%</button>
+                                    <button id="intensity-dec-1" class="intensity-control--btn intensity-control--fine" type="button">-1%</button>
+                                    <button id="intensity-reset" class="intensity-control--value" type="button" title="Reset to 100%">100%</button>
+                                    <button id="intensity-inc-1" class="intensity-control--btn intensity-control--fine" type="button">+1%</button>
+                                    <button id="intensity-inc-5" class="intensity-control--btn" type="button">+5%</button>
+                                </workout-intensity-control>
                             </div> <!-- end targets--cont -->
                         </div> <!-- end targets -->
                 </div> <!-- end home-page-wrapper -->
@@ -393,6 +433,20 @@
                         action="workouts:workouts"
                         topic=":nav"
                     >Workouts
+                    </navigation-action>
+                    <navigation-action
+                        id="link--workouts-four-by-four"
+                        class="library--switch--heading"
+                        action="workouts:fourByFour"
+                        topic=":nav"
+                    >4×4
+                    </navigation-action>
+                    <navigation-action
+                        id="link--workouts-tune"
+                        class="library--switch--heading"
+                        action="workouts:tune"
+                        topic=":nav"
+                    >Tune
                     </navigation-action>
                     <navigation-action
                         id="link--workouts-editor"
@@ -409,6 +463,8 @@
                     >Ride report
                     </navigation-action>
                 </div>
+                <four-by-four-builder id="view--workouts-four-by-four" class="sub-tab"></four-by-four-builder>
+                <calibration-view id="view--workouts-tune" class="sub-tab"></calibration-view>
                 <workout-editor id="view--workouts-editor" class="sub-tab">
                     <div class="editor-cont">
                         <form action="">
@@ -652,7 +708,8 @@
                     <navigation-action
                         id="link--settings-profile"
                         class="library--switch--heading"
-                        action="settings:profile" topic=":nav">Profile
+                        action="settings:profile" topic=":nav"
+                        style="display: none;">Profile
                     </navigation-action>
                 </header>
                 <!-- profile--sub-tab -->
@@ -1562,7 +1619,8 @@
                     <div id="about">
                         <h2 class="page--heading">About</h2>
                         <div class="about--text">
-                            <p class="">This is an open-source project. For more information, please visit the <a class="a" href="https://github.com/dvmarinoff/Auuki">github</a> page. There you can get support or join the discussions.</p>
+                            <p class="">Rundløype is a modified version of <a class="a" href="https://github.com/dvmarinoff/Auuki">Auuki</a> by Dimitar Marinov. Source code for this version: <a class="a" href="https://github.com/larserikfinholt/web-trainer">github.com/larserikfinholt/web-trainer</a>.</p>
+                            <p class="">Auuki is an open-source project. For more information, please visit the <a class="a" href="https://github.com/dvmarinoff/Auuki">github</a> page. There you can get support or join the discussions.</p>
                         </div>
                         <div class="about--version">
                             <p class="">Latest version: 0.3.9</p>
@@ -1645,14 +1703,14 @@
                             <div class="menu--btn--label">Settings</div>
                         </page-btn>
                         <page-btn id="home-tab-btn"
-                                  class="menu--btn active"
+                                  class="menu--btn"
                                   prop="page"
                                   effect="page-set"
-                                  param="home">
+                                  param="race">
                             <svg class="menu--btn--icon" width="24" height="24">
                                 <use href="#icon--home"></use>
                             </svg>
-                            <div class="menu--btn--label">Home</div>
+                            <div class="menu--btn--label">Løype</div>
                         </page-btn>
                         <page-btn id="workouts-tab-btn"
                                   class="menu--btn"
