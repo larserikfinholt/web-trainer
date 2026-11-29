@@ -89,6 +89,31 @@ body.race-page .fixed-bottom {
     margin: 0;
 }
 
+.race-nav-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: var(--race-panel);
+    border: 1px solid var(--race-panel-border);
+    color: var(--race-text);
+    font-size: 1.3rem;
+    font-weight: 700;
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.race-nav-pill:hover {
+    border-color: var(--race-lime);
+    color: var(--race-lime);
+}
+
+.race-nav-pill--accent {
+    border-color: rgba(198, 255, 61, 0.45);
+    color: var(--race-lime);
+}
+
 .race-settings-btn {
     display: inline-flex;
     align-items: center;

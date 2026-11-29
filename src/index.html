@@ -40,6 +40,8 @@
                             <header class="race-header">
                                 <div class="race-brand"><span class="race-brand-bar"></span>Rundløype</div>
                                 <div class="race-header-connections">
+                                    <workout-shortcut-btn class="race-nav-pill race-nav-pill--accent" page="workouts" nav="workouts:fourByFour" title="4×4 Intervalløkt">4×4</workout-shortcut-btn>
+                                    <workout-shortcut-btn class="race-nav-pill" page="workouts" nav="workouts:tune" title="Kalibrer FTP / Maksbelastning">Tune</workout-shortcut-btn>
                                     <connection-switch for="ble:controllable" class="connection-switch race-conn">
                                         <div class="connection-switch--indicator off"></div>
                                         <div class="connection-switch--label">Rulle</div>
@@ -1712,7 +1714,6 @@
                         </page-btn>
                         <page-btn id="workouts-tab-btn"
                                   class="menu--btn"
-                                  style="display: none;"
                                   prop="page"
                                   effect="page-set"
                                   param="workouts">

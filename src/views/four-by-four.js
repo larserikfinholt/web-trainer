@@ -184,4 +184,18 @@ class FourByFourBuilder extends HTMLElement {
 
 customElements.define('four-by-four-builder', FourByFourBuilder);
 
-export { FourByFourBuilder };
+class WorkoutShortcutBtn extends HTMLElement {
+    connectedCallback() {
+        this.addEventListener('click', this.onClick.bind(this));
+    }
+    onClick() {
+        const page = this.getAttribute('page') || 'workouts';
+        const nav = this.getAttribute('nav');
+        xf.dispatch('ui:page-set', page);
+        if (nav) xf.dispatch('action:nav', nav);
+    }
+}
+
+customElements.define('workout-shortcut-btn', WorkoutShortcutBtn);
+
+export { FourByFourBuilder, WorkoutShortcutBtn };
