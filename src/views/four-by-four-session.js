@@ -10,6 +10,7 @@ const clockText = seconds => `${Math.floor(seconds / 60)}:${String(seconds % 60)
 const levelText = raw => String(raw / 10).replace('.', ',');
 const rangeText = range => `${range[0]}–${range[1]} rpm`;
 const isFresh = (reading, now) => reading && now - reading.time < 3500;
+const workoutPhases = skipWarmup => skipWarmup ? WORKOUT.slice(1) : WORKOUT;
 
 function graph(phases, finished = false) {
     return `<div class="four-profile" ${finished ? 'style="--position:100%"' : ''} role="img" aria-label="Planlagt innsats: ${phases.map(p => `${p.label} ${clockText(p.seconds)}`).join(', ')}">
@@ -30,6 +31,11 @@ function phaseTimeline(phases) {
 function liveGraph(phases) {
     const total = duration(phases);
     const timeline = phaseTimeline(phases);
+    const axis = [0, 0.25, 0.5, 0.75, 1].map(fraction => {
+        const x = fraction * 1000;
+        const anchor = fraction === 1 ? ' text-anchor="end"' : '';
+        return `<text x="${x}" y="275"${anchor}>${clockText(Math.round(total * fraction))}</text>`;
+    }).join('');
     return `<div class="four-history">
         <div class="four-chart-labels">
             <span>Samlet graf</span>
@@ -51,13 +57,7 @@ function liveGraph(phases) {
                 <path data-power-line class="four-chart-power"/>
                 <path data-cadence-line class="four-chart-cadence"/>
                 <line data-now-line class="four-chart-now" x1="0" x2="0" y1="24" y2="258"/>
-                <g class="four-chart-axis">
-                    <text x="0" y="275">0:00</text>
-                    <text x="250" y="275">9:00</text>
-                    <text x="500" y="275">18:00</text>
-                    <text x="750" y="275">27:00</text>
-                    <text x="1000" y="275" text-anchor="end">36:00</text>
-                </g>
+                <g class="four-chart-axis">${axis}</g>
             </svg>
         </div>
     </div>`;
@@ -178,8 +178,10 @@ class FourByFourSession extends HTMLElement {
                 this.render(this.editing ? 'name' : 'edit');
                 break;
             case 'start': void this.start(this.rider.setup ? 'workout' : 'setup'); break;
+            case 'start-fast': void this.start('workout', false, true); break;
+            case 'save-manual-target': this.saveManualTarget(true); break;
             case 'setup': void this.start('setup'); break;
-            case 'manual': void this.start(this.manualKind, true); break;
+            case 'manual': void this.start(this.manualKind, true, this.manualSkipWarmup); break;
             case 'down': this.adjust(-1); break;
             case 'up': this.adjust(1); break;
             case 'target-down': this.adjustTargetBand(-1); break;
@@ -191,7 +193,7 @@ class FourByFourSession extends HTMLElement {
         }
     }
 
-    async start(kind, manual = false) {
+    async start(kind, manual = false, skipWarmup = false) {
         if(this.session || this.preparing || this.releasing || !this.rider) return;
         if(this.legacyBusy) {
             this.error = 'Avslutt den andre økta før du starter 4×4.';
@@ -204,8 +206,10 @@ class FourByFourSession extends HTMLElement {
         const trainerId = controllable.getId();
         let range;
         let levels;
-        if(!manual && controllable.isConnected() && trainerId && trainer?.readResistanceRange &&
-            (kind === 'setup' || (saved.mode === 'auto' && saved.trainerId === trainerId))) {
+        const powerControl = !manual && kind === 'workout' && controllable.isConnected() &&
+            trainerId && saved?.mode === 'erg' && saved.trainerId === trainerId && trainer?.setPowerTarget;
+        if(!manual && !powerControl && controllable.isConnected() && trainerId && trainer?.readResistanceRange &&
+            (kind === 'setup' || (saved?.mode === 'auto' && saved.trainerId === trainerId))) {
             const token = {};
             this.preparing = token;
             this.render();
@@ -232,28 +236,36 @@ class FourByFourSession extends HTMLElement {
             this.preparing = null;
             if(!controllable.isConnected() || trainer !== controllable.services.trainer) range = undefined;
         }
-        if(!range && !manual && (kind === 'setup' ? controllable.isConnected() : saved?.mode === 'auto')) {
+        if(!range && !powerControl && !manual &&
+            (kind === 'setup' ? controllable.isConnected() : saved?.mode === 'auto' || saved?.mode === 'erg')) {
             this.error = 'Automatisk belastning er ikke tilgjengelig. Koble til samme rulle, eller velg manuell.';
             this.manualKind = kind;
+            this.manualSkipWarmup = skipWarmup;
             this.render('manual');
             return;
         }
         this.manualKind = null;
+        this.manualSkipWarmup = false;
         const session = {
-            kind, phases: kind === 'setup' ? SETUP : WORKOUT,
+            kind, phases: kind === 'setup' ? SETUP : workoutPhases(skipWarmup), skipWarmup,
             clock: timer(() => performance.now()), range, levels, trainerId,
-            automatic: Boolean(range), trend: [], index: -1,
+            automatic: Boolean(range || powerControl),
+            powerControl: Boolean(powerControl || (range && kind === 'workout' && trainer?.setPowerTarget)),
+            targetPower: kind === 'workout' ? saved.targetPower : null,
+            trend: [], index: -1,
             history: [], targetSamples: {},
             cadenceTarget: kind === 'workout' ? saved.cadence : null,
             cadenceSamples: [], powerSamples: { easy: [], hard: [] },
         };
         this.session = session;
-        if(range) {
+        if(range || powerControl) {
             session.setResistance = resistanceQueue({
                 send: async level => {
                     if(!controllable.isConnected() || controllable.services.trainer !== trainer) return false;
                     try {
-                        return await trainer.setConfirmedResistance(level / 10);
+                        return session.powerControl
+                            ? await trainer.setPowerTarget({ power: level })
+                            : await trainer.setConfirmedResistance(level / 10);
                     } catch(error) {
                         console.warn('Could not send 4×4 resistance', error);
                         return false;
@@ -300,15 +312,23 @@ class FourByFourSession extends HTMLElement {
         if(!session?.setResistance) return;
         if(session.released) return session.release;
         session.released = true;
-        session.release = session.setResistance(session.levels.easy);
+        session.release = session.setResistance(this.loadTarget(session, false));
         return session.release;
+    }
+
+    loadTarget(session, hard) {
+        if(session.powerControl) {
+            const target = session.targetPower;
+            return hard ? target : Math.max(20, Math.round(target * 0.45));
+        }
+        return session.levels[hard ? 'hard' : 'easy'];
     }
 
     applyLevel(session) {
         if(!session.automatic || !session.current) return;
         session.released = false;
         session.confirmed = false;
-        void session.setResistance(session.levels[session.current.phase.hard ? 'hard' : 'easy']);
+        void session.setResistance(this.loadTarget(session, Boolean(session.current.phase.hard)));
     }
 
     pause() {
@@ -417,7 +437,13 @@ class FourByFourSession extends HTMLElement {
         if(!setup) return;
         const targetPower = shiftTarget(setup.targetPower, steps);
         if(targetPower === null || targetPower === setup.targetPower) return;
-        if(this.save({ setup: { ...setup, targetPower } })) this.render();
+        if(this.save({ setup: { ...setup, targetPower } })) {
+            if(this.session?.automatic && this.session.kind === 'workout') {
+                this.session.targetPower = targetPower;
+                if(this.session.current?.phase.hard) this.applyLevel(this.session);
+            }
+            this.render();
+        }
     }
 
     sampleSetup(session, { phase, index }) {
@@ -452,6 +478,23 @@ class FourByFourSession extends HTMLElement {
         }
     }
 
+    saveManualTarget(start = false) {
+        if(!this.rider) return;
+        const input = this.querySelector('[name="manual-target"]');
+        const targetPower = Math.round(Number(input?.value));
+        if(!Number.isFinite(targetPower) || targetPower < 20 || targetPower > 2000) {
+            this.error = 'Skriv et mål mellom 20 og 2000 watt.';
+            this.render('manual-target');
+            return;
+        }
+        const trainerId = controllable.getId();
+        const erg = controllable.isConnected() && trainerId && controllable.services.trainer?.setPowerTarget;
+        const setup = erg
+            ? { mode: 'erg', trainerId, targetPower }
+            : { mode: 'manual', targetPower };
+        if(this.save({ setup }) && start) void this.start('workout', !erg, true);
+    }
+
     end() {
         clearInterval(this.interval);
         const session = this.session;
@@ -468,12 +511,14 @@ class FourByFourSession extends HTMLElement {
         }
         this.error = '';
         this.manualKind = null;
+        this.manualSkipWarmup = false;
     }
 
     leave() {
         this.preparing = null;
         this.editing = false;
         this.selected = null;
+        this.manualSkipWarmup = false;
         this.end();
     }
 
@@ -486,13 +531,19 @@ class FourByFourSession extends HTMLElement {
             <h1>4 × 4</h1>
             <h2 tabindex="-1">Hvem sykler?</h2>
             <div class="four-riders">${this.profiles.map(r => `<button data-action="choose" value="${r.id}" aria-pressed="${r === rider}" ${this.preparing ? 'disabled' : ''}>
-                <strong>${escapeHtml(r.name)}</strong><small>${r.setup ? 'Klar til økt' : 'Trenger 5 min oppsett'}</small></button>`).join('')}</div>
+                <strong>${escapeHtml(r.name)}</strong><small>${r.setup ? 'Klar til økt' : 'Sett mål eller kalibrer'}</small></button>`).join('')}</div>
             ${rider ? `<div class="four-actions">
-                <button class="four-primary" data-action="start" ${this.preparing || this.releasing ? 'disabled' : ''}>${this.preparing ? 'Sjekker rulla …' : rider.setup ? 'Start 4 × 4 · 36 min' : 'Start oppsett · 5 min'}</button>
+                <button class="four-primary" data-action="start" ${this.preparing || this.releasing ? 'disabled' : ''}>${this.preparing ? 'Sjekker rulla …' : rider.setup ? `Start 4 × 4 · ${duration(WORKOUT) / 60} min` : 'Start oppsett · 5 min'}</button>
+                ${rider.setup ? `<button data-action="start-fast" ${this.preparing || this.releasing ? 'disabled' : ''}>Start uten oppvarming · ${duration(workoutPhases(true)) / 60} min</button>` : ''}
                 ${rider.setup ? `<button data-action="setup" ${this.preparing || this.releasing ? 'disabled' : ''}>Kalibrer på nytt</button>` : ''}
                 <button data-action="edit" ${this.preparing ? 'disabled' : ''}>${this.editing ? 'Avbryt navneendring' : 'Endre navn'}</button>
                 ${this.manualKind ? '<button data-action="manual">Start manuelt</button>' : ''}
             </div>
+            ${rider && !rider.setup ? `<div class="four-manual-target"><label for="manual-target">Eller start direkte med et manuelt mål:</label>
+                <input id="manual-target" name="manual-target" type="number" min="20" max="2000" step="5" value="200" inputmode="numeric" aria-label="Mål i harde drag i watt">
+                <span>W i harde drag</span>
+                <button type="button" data-action="save-manual-target">Start uten oppvarming eller kalibrering</button>
+            </div>` : ''}
             ${this.editing ? `<form class="four-actions"><label>Rytternavn <input name="name" required maxlength="24" value="${escapeHtml(rider.name)}"></label><button>Lagre navn</button></form>` : ''}` : ''}
             ${rider?.setup ? `<section class="four-target-setup" aria-label="Målområde for effekt">
             <div><p class="four-tag">Målområde i harde drag</p><strong>${targetRange(rider.setup.targetPower)?.join('–')} W</strong></div>
@@ -617,7 +668,7 @@ class FourByFourSession extends HTMLElement {
             <h1>${setup ? 'Oppsett ferdig' : '4 av 4. Bra syklet!'}</h1>
             <p class="four-cue">${setup ? (session.automatic
                 ? `Lett ${levelText(session.levels.easy)} · Hardt ${levelText(session.levels.hard)}`
-                : 'Manuelt: bruk girene eller belastningshjulet for å gjenta lett og hardt nivå.') : 'Fire drag og 36 minutter gjennomført.'}</p>
+                : 'Manuelt: bruk girene eller belastningshjulet for å gjenta lett og hardt nivå.') : `Fire drag og ${duration(session.phases) / 60} minutter gjennomført.`}</p>
             ${setup ? `<p class="four-hint">${session.cadenceTarget ? `Din rytme: ${rangeText(cadenceRange(session.cadenceTarget))}. ` : ''}Husk de lette og harde girene til neste økt.</p><p class="four-cue">Kunne du gjort det harde draget flere ganger i samme rytme?</p>` : ''}
             <p class="four-tag">Planlagt innsats</p>${graph(session.phases, true)}
             <div class="four-actions">
@@ -687,7 +738,9 @@ class FourByFourSession extends HTMLElement {
         const load = this.querySelector('[data-load]');
         const effort = session.running && phase.hard ? 'hard' : 'easy';
         load.textContent = session.automatic
-            ? `Rulle: ${levelText(session.levels[effort])}${session.confirmed ? '' : ' · sender …'}`
+            ? session.powerControl
+                ? `Rulle: ${this.loadTarget(session, effort === 'hard')} W${session.confirmed ? '' : ' · sender …'}`
+                : `Rulle: ${levelText(session.levels[effort])}${session.confirmed ? '' : ' · sender …'}`
             : 'Manuelt · bruk girene';
         const power = this.querySelector('[data-power]');
         const reference = this.rider.setup?.powerReference;
@@ -770,7 +823,9 @@ class FourByFourSession extends HTMLElement {
         rhythm.hidden = !rhythm.textContent;
         const load = this.querySelector('[data-load]');
         load.textContent = session.automatic
-            ? `Rulle: ${levelText(session.levels[phase.hard ? 'hard' : 'easy'])}${session.confirmed ? '' : ' · sender …'}`
+            ? session.powerControl
+                ? `Rulle: ${this.loadTarget(session, Boolean(phase.hard))} W${session.confirmed ? '' : ' · sender …'}`
+                : `Rulle: ${levelText(session.levels[phase.hard ? 'hard' : 'easy'])}${session.confirmed ? '' : ' · sender …'}`
             : 'Manuelt · bruk girene';
         const comparable = this.rider.setup?.powerReference?.[
             session.running && phase.hard ? 'hard' : 'easy'
@@ -792,9 +847,9 @@ class FourByFourSession extends HTMLElement {
             const powerMin = Math.min(80, low - 30, ...powerValues.map(value => value - 20));
             const powerMax = Math.max(260, high + 30, ...powerValues.map(value => value + 20));
             this.querySelector('[data-power-line]').setAttribute(
-                'd', chartPath(session.history, 'power', 35, 165, powerMin, powerMax));
+                'd', chartPath(session.history, 'power', 35, 165, powerMin, powerMax, duration(session.phases)));
             this.querySelector('[data-cadence-line]').setAttribute(
-                'd', chartPath(session.history, 'cadence', 210, 250, 60, 120));
+                'd', chartPath(session.history, 'cadence', 210, 250, 60, 120, duration(session.phases)));
             const targetY = 165 - (high - powerMin) / (powerMax - powerMin) * 130;
             const targetHeight = Math.max(2, (high - low) / (powerMax - powerMin) * 130);
             const band = this.querySelector('[data-target-band]');

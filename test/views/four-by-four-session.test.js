@@ -88,10 +88,11 @@ test('pause freezes the workout, and connected cadence is optional live feedback
     expect(page.textContent).toContain('Drag 1 i boks');
 });
 
-test('uses saved easy and hard levels, eases on pause and does not restore hard load on reconnect', async () => {
+test('uses watt targets for workout load, eases on pause and does not restore hard load on reconnect', async () => {
     const trainer = {
         readResistanceRange: jest.fn().mockResolvedValue({ min: 0, max: 100, step: 5 }),
         setConfirmedResistance: jest.fn().mockResolvedValue(true),
+        setPowerTarget: jest.fn().mockResolvedValue(true),
     };
     controllable.services.trainer = trainer;
     controllable.isConnected.mockReturnValue(true);
@@ -103,15 +104,15 @@ test('uses saved easy and hard levels, eases on pause and does not restore hard 
     choose('one');
     click('start');
     await flush();
-    expect(trainer.setConfirmedResistance).toHaveBeenLastCalledWith(1.5);
+    expect(trainer.setPowerTarget).toHaveBeenLastCalledWith({ power: 90 });
     await advance(360);
-    expect(trainer.setConfirmedResistance).toHaveBeenLastCalledWith(4);
+    expect(trainer.setPowerTarget).toHaveBeenLastCalledWith({ power: 200 });
     click('pause');
     await flush();
-    expect(trainer.setConfirmedResistance).toHaveBeenLastCalledWith(1.5);
+    expect(trainer.setPowerTarget).toHaveBeenLastCalledWith({ power: 90 });
     click('pause');
     await flush();
-    expect(trainer.setConfirmedResistance).toHaveBeenLastCalledWith(4);
+    expect(trainer.setPowerTarget).toHaveBeenLastCalledWith({ power: 200 });
     controllable.isConnected.mockReturnValue(false);
     xf.dispatch('ble:controllable:disconnected');
     await flush();
@@ -122,6 +123,44 @@ test('uses saved easy and hard levels, eases on pause and does not restore hard 
     await advance(250);
     expect(trainer.setConfirmedResistance).toHaveBeenCalledTimes(sent);
     expect(page.textContent).toContain('Manuelt');
+});
+
+test('can skip warmup and starts the first hard interval immediately', async () => {
+    const riders = readProfiles(localStorage);
+    riders[0].setup = { mode: 'manual', targetPower: 200 };
+    saveProfiles(localStorage, riders);
+    page.load();
+    choose('one');
+    click('start-fast');
+    expect(page.textContent).toContain('Drag 1 av 4');
+    expect(page.querySelector('[data-phase-name]').textContent).toBe('Hardt drag');
+    expect(page.querySelector('[data-time]').textContent).toBe('4:00');
+});
+
+test('accepts a manual watt target and starts without calibration', async () => {
+    choose('two');
+    page.querySelector('[name="manual-target"]').value = '225';
+    click('save-manual-target');
+    await flush();
+    expect(readProfiles(localStorage)[1].setup).toEqual({ mode: 'manual', targetPower: 225 });
+    expect(page.querySelector('[data-phase-name]').textContent).toBe('Hardt drag');
+    expect(page.querySelector('[data-time]').textContent).toBe('4:00');
+});
+
+test('uses the entered watt target to control a connected trainer without calibration', async () => {
+    const trainer = { setPowerTarget: jest.fn().mockResolvedValue(true) };
+    controllable.services.trainer = trainer;
+    controllable.isConnected.mockReturnValue(true);
+    controllable.getId.mockReturnValue('trainer');
+    choose('one');
+    page.querySelector('[name="manual-target"]').value = '215';
+    click('save-manual-target');
+    await flush();
+    expect(readProfiles(localStorage)[0].setup).toEqual({
+        mode: 'erg', trainerId: 'trainer', targetPower: 215,
+    });
+    expect(trainer.setPowerTarget).toHaveBeenLastCalledWith({ power: 215 });
+    expect(page.querySelector('[data-load]').textContent).toContain('215 W');
 });
 
 test('a connected trainer without automatic resistance requires an explicit manual start', () => {

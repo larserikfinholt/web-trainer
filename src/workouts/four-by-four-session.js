@@ -91,13 +91,19 @@ function readProfiles(storage) {
         const name = typeof saved?.name === 'string' ? saved.name.trim().slice(0, 24) : '';
         const setup = saved?.setup;
         const valid = setup?.mode === 'manual' ||
+            (setup?.mode === 'erg' && typeof setup.trainerId === 'string' && setup.trainerId &&
+            isTargetPower(setup.targetPower)) ||
             (setup?.mode === 'auto' && typeof setup.trainerId === 'string' && setup.trainerId &&
             Number.isInteger(setup.easy) && Number.isInteger(setup.hard) &&
             setup.easy >= -1000 && setup.hard <= 1000 && setup.hard > setup.easy);
         const preferences = { name: name || fallback.name, setup: null };
         if(valid) {
             const { mode, trainerId, easy, hard, cadence, powerReference, targetPower } = setup;
-            preferences.setup = mode === 'auto' ? { mode, trainerId, easy, hard } : { mode };
+            preferences.setup = mode === 'auto'
+                ? { mode, trainerId, easy, hard }
+                : mode === 'erg'
+                    ? { mode, trainerId }
+                    : { mode };
             if(isRiderCadence(cadence)) preferences.setup.cadence = cadence;
             if(typeof powerReference?.trainerId === 'string' && powerReference.trainerId) {
                 const levels = Object.fromEntries(['easy', 'hard']

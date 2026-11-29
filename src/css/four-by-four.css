@@ -155,6 +155,21 @@ four-by-four-session .four-primary, four-by-four-session [aria-pressed="true"] {
 .four-target-adjust { display: inline-flex; gap: .35rem; }
 .four-target-adjust button { min-height: 2.5rem; padding: .35rem .7rem; }
 
+.four-manual-target {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .6rem;
+    margin-top: 1rem;
+    padding: 1rem;
+    border: 1px solid #617582;
+    border-radius: 1rem;
+    background: #1d2a34;
+    font-weight: 750;
+}
+.four-manual-target label { width: 100%; }
+.four-manual-target input { width: 6.5rem; }
+
 .four-board--dashboard {
     --four-panel: #101922;
     --four-panel-border: #455967;
