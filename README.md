@@ -52,6 +52,21 @@ npm run build        # statisk bygg i dist/ (Cloudflare Pages: build "npm run bu
 npx jest test/race   # tester for løypegeometri, intensitet, ghost og race-motor
 ```
 
+## Publisering
+
+Produksjon kjører i Cloudflare Pages-prosjektet `webtrainer`. Prosjektet bruker direkteopplasting,
+ikke automatisk bygg fra GitHub. Etter at endringene er slått sammen i `master`, bygg og publiser:
+
+```sh
+npm run build
+npx wrangler pages deploy dist --project-name webtrainer --branch main \
+  --commit-hash "$(git rev-parse HEAD)" --commit-message "$(git log -1 --pretty=%s)"
+```
+
+Produksjonsadressen er <https://webtrainer.pages.dev>. Kontroller at både produksjonsadressen og den
+versjonerte Pages-adressen fra `wrangler` svarer før utrullingen anses som ferdig. Wrangler må være
+autentisert mot samme Cloudflare-konto som Pages-prosjektet.
+
 Bruk Chrome/Edge med Bluetooth (Android: Chrome). Koble til rulla med «Rulle»-knappen øverst,
 eventuelt pulsbelte med «Puls». Vekt og FTP settes under tannhjulet (Innstillinger) – vekten
 brukes i fysikkmodellen. Testet med Elite Zumo (FTMS).
