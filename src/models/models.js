@@ -17,6 +17,8 @@ import { fit } from '../fit/fit.js';
 
 import { Device, Status, ControlMode, } from '../ble/enums.js';
 import { TimerStatus, EventType, } from '../activity/enums.js';
+import { WorkoutIntensity } from './workout-intensity.js';
+import { GamificationEngine } from './gamification.js';
 
 class Model {
     constructor(args = {}) {
@@ -196,6 +198,7 @@ class Sources extends Model {
             autoPause:    true,
             autoStart:    true,
             theme:        'DARK',
+            ftpCalibrated: false,
 
             // data tile settings
             // ['power1s', 'power3s']
@@ -1059,6 +1062,7 @@ function Session(args = {}) {
         db.resistanceTarget = 0;
         db.slopeTarget = 0;
         db.powerTarget = 0;
+        db.workoutIntensity = workoutIntensity.default;
         db.position_lat = 0;
         db.position_long = 0;
         db.altitude = virtualState.altitude;
@@ -1664,6 +1668,8 @@ const powerTarget = new PowerTarget({prop: 'powerTarget'});
 const resistanceTarget = new ResistanceTarget({prop: 'resistanceTarget'});
 const slopeTarget = new SlopeTarget({prop: 'slopeTarget'});
 const cadenceTarget = new CadenceTarget({prop: 'cadenceTarget'});
+const workoutIntensity = new WorkoutIntensity({prop: 'workoutIntensity'});
+const gamification = new GamificationEngine();
 const mode = new Mode({prop: 'mode'});
 const page = new Page({prop: 'page'});
 
@@ -1717,7 +1723,8 @@ let models = {
     resistanceTarget,
     slopeTarget,
     cadenceTarget,
-
+    workoutIntensity,
+    gamification,
     mode,
     page,
     ftp,

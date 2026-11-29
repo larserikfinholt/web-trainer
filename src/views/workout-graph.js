@@ -21,28 +21,32 @@ function intervalToWidth(intervalDuration, totalDuration, totalWidth) {
                 );
 }
 
-function intervalsToMaxPower(intervals, ftp) {
+function intervalsToMaxPower(intervals, ftp, intensityPct = 100) {
     return intervals.reduce((highest, interval) => {
         interval.steps.forEach((step) => {
-            const power = models.ftp.toAbsolute(step.power, ftp);
+            const power = models.workoutIntensity.scalePower(
+                models.ftp.toAbsolute(step.power, ftp),
+                intensityPct
+            );
             if(power > highest) highest = power;
         });
         return highest;
     }, ftp * 1.6);
 }
 
-function Interval(acc, interval, width, ftp, powerMax, viewPort) {
+function Interval(acc, interval, width, ftp, powerMax, viewPort, intensityPct = 100) {
     const stepsLength = interval.steps.length;
 
     return acc + interval.steps.reduce((a, step) => {
-        const power    = models.ftp.toAbsolute(step.power, ftp) ?? 0;
-        const cadence  = step.cadence;
-        const slope    = step.slope;
-        const duration = step.duration;
-        const width    = 100 / stepsLength;
-        const height   = powerToHeight(power, powerMax, viewPort);
-        const zone     = (models.ftp.powerToZone(power, ftp)).name;
-        const infoTime = formatTime({value: duration, format: 'mm:ss'});
+        const basePower = models.ftp.toAbsolute(step.power, ftp) ?? 0;
+        const power     = models.workoutIntensity.scalePower(basePower, intensityPct);
+        const cadence   = step.cadence;
+        const slope     = step.slope;
+        const duration  = step.duration;
+        const width     = 100 / stepsLength;
+        const height    = powerToHeight(power, powerMax, viewPort);
+        const zone      = (models.ftp.powerToZone(power, ftp)).name;
+        const infoTime  = formatTime({value: duration, format: 'mm:ss'});
 
         const powerAttr    = exists(power)    ? `power="${escapeHtml(power)}"` : '';
         const cadenceAttr  = exists(cadence)  ? `cadence="${escapeHtml(cadence)}"` : '';
@@ -54,18 +58,18 @@ function Interval(acc, interval, width, ftp, powerMax, viewPort) {
     }, `<div class="graph--bar-group" style="width: ${width}px;">`) + `</div>`;
 }
 
-function intervalsToGraph(workout, ftp, viewPort) {
+function intervalsToGraph(workout, ftp, viewPort, intensityPct = 100) {
     const totalWidth    = viewPort.width;
     const intervals     = workout.intervals;
     const totalDuration = workout.meta.duration;
-    const maxPower      = intervalsToMaxPower(intervals, ftp);
+    const maxPower      = intervalsToMaxPower(intervals, ftp, intensityPct);
 
     return intervals.reduce((acc, interval) => {
         let width = 1;
 
         if(exists(interval.duration)) {
             width = intervalToWidth(interval.duration, totalDuration, totalWidth);
-            return Interval(acc, interval, width, ftp, maxPower, viewPort);
+            return Interval(acc, interval, width, ftp, maxPower, viewPort, intensityPct);
         }
 
         return '';
@@ -110,6 +114,7 @@ class WorkoutGraph extends HTMLElement {
         this.index = 0;
         this.minHeight = 30;
         this.type = 'workout';
+        this.workoutIntensity = models.workoutIntensity.default;
     }
     connectedCallback() {
         const self = this;
@@ -128,6 +133,7 @@ class WorkoutGraph extends HTMLElement {
 
         xf.sub(`db:workout`, this.onWorkout.bind(this), this.signal);
         xf.sub(`db:ftp`, this.onFTP.bind(this), this.signal);
+        xf.sub(`db:workoutIntensity`, this.onWorkoutIntensity.bind(this), this.signal);
 
         xf.sub('db:intervalIndex', this.onIntervalIndex.bind(this), this.signal);
         xf.sub('db:distance', this.onDistance.bind(this), this.signal);
@@ -156,6 +162,10 @@ class WorkoutGraph extends HTMLElement {
     }
     onFTP(value) {
         this.ftp = value;
+        if(exists(this.workout.intervals)) this.render();
+    }
+    onWorkoutIntensity(value) {
+        this.workoutIntensity = value;
         if(exists(this.workout.intervals)) this.render();
     }
     onPage(page) {
@@ -270,7 +280,7 @@ class WorkoutGraph extends HTMLElement {
 
         if(equals(this.type, 'workout')) {
             this.innerHTML = progress +
-                intervalsToGraph(this.workout, this.ftp, this.viewPort);
+                intervalsToGraph(this.workout, this.ftp, this.viewPort, this.workoutIntensity);
 
             this.dom.info      = this.querySelector('.graph--info--cont');
             this.dom.progress  = this.querySelector('#progress');

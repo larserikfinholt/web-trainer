@@ -437,7 +437,13 @@ xf.reg('watch:stepTime',       (time, db) => db.stepTime         = time);
 xf.reg('watch:workoutTextEvent', (message, db) => {
     db.workoutTextEvent = message;
 });
-xf.reg('watch:intervalIndex', (index, db) => db.intervalIndex    = index);
+xf.reg('watch:intervalIndex', (index, db) => {
+    const prev = db.intervalIndex;
+    db.intervalIndex = index;
+    if(equals(db.workoutStatus, 'started') && index > prev) {
+        db.gamification = models.gamification.completeInterval();
+    }
+});
 xf.reg('watch:stepIndex',     (index, db) => {
     db.stepIndex         = index;
     const intervalIndex  = db.intervalIndex;
@@ -461,7 +467,8 @@ xf.reg('watch:stepIndex',     (index, db) => {
         xf.dispatch('ui:cadence-target-set', 0);
     }
     if(exists(powerTarget)) {
-        xf.dispatch('ui:power-target-set', models.ftp.toAbsolute(powerTarget, db.ftp));
+        const baseWatts = models.ftp.toAbsolute(powerTarget, db.ftp);
+        xf.dispatch('ui:power-target-set', models.workoutIntensity.scalePower(baseWatts, db.workoutIntensity));
         if(!exists(slopeTarget) && !equals(db.mode, ControlMode.erg)) {
             xf.dispatch('ui:mode-set', ControlMode.erg);
         }
@@ -469,9 +476,18 @@ xf.reg('watch:stepIndex',     (index, db) => {
         xf.dispatch('ui:power-target-set', 0);
     }
 });
-xf.reg('workout:started', (x, db) => db.workoutStatus = 'started');
-xf.reg('workout:stopped', (x, db) => db.workoutStatus = 'stopped');
-xf.reg('workout:done',    (x, db) => db.workoutStatus = 'done');
+xf.reg('workout:started', (x, db) => {
+    db.workoutStatus = 'started';
+    db.gamification = models.gamification.start(db.workout?.intervals?.length ?? 0);
+});
+xf.reg('workout:stopped', (x, db) => {
+    db.workoutStatus = 'stopped';
+    db.gamification = models.gamification.reset(0);
+});
+xf.reg('workout:done',    (x, db) => {
+    db.workoutStatus = 'done';
+    db.gamification = models.gamification.finish();
+});
 xf.reg('watch:started',   (x, db) => {
     db.watchStatus = 'started';
     if(db.lapStartTime === false) {
@@ -481,7 +497,20 @@ xf.reg('watch:started',   (x, db) => {
 xf.reg('watch:paused',  (x, db) => db.watchStatus = 'paused');
 xf.reg('watch:stopped', (x, db) => db.watchStatus = 'stopped');
 
-xf.reg('watch:elapsed', models.session.elapsed);
+xf.reg('watch:elapsed', (x, db) => {
+    models.session.elapsed(x, db);
+    if(equals(db.workoutStatus, 'started')) {
+        db.gamification = models.gamification.tick({
+            power: db.power1s || db.power,
+            powerTarget: db.powerTarget,
+            cadence: db.cadence,
+            cadenceTarget: db.cadenceTarget,
+            mode: db.mode,
+            workoutStatus: db.workoutStatus,
+            watchStatus: db.watchStatus,
+        });
+    }
+});
 xf.reg('watch:lap', models.session.lap);
 xf.reg('watch:event', models.session.event);
 

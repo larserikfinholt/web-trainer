@@ -5,6 +5,10 @@ function Keyboard() {
 
     const isKeyUp    = (code) => code === 'ArrowUp';
     const isKeyDown  = (code) => code === 'ArrowDown';
+    const isKeyLeft  = (code) => code === 'BracketLeft';
+    const isKeyRight = (code) => code === 'BracketRight';
+    const isKeyMinus = (code) => code === 'Minus';
+    const isKeyEqual = (code) => code === 'Equal';
     const isKeyE     = (code) => code === 'KeyE';
     const isKeyR     = (code) => code === 'KeyR';
     const isKeyS     = (code) => code === 'KeyS';
@@ -33,6 +37,18 @@ function Keyboard() {
         if(isKeyDown(code)) {
             e.preventDefault();
             xf.dispatch('key:down');
+        }
+        if(isKeyLeft(code)) {
+            xf.dispatch('key:intensity-dec');
+        }
+        if(isKeyRight(code)) {
+            xf.dispatch('key:intensity-inc');
+        }
+        if(isKeyMinus(code)) {
+            xf.dispatch('key:intensity-dec-fine');
+        }
+        if(isKeyEqual(code)) {
+            xf.dispatch('key:intensity-inc-fine');
         }
         if(isKeyS(code)) {
             xf.dispatch('key:s');
@@ -84,6 +100,12 @@ function KeyboardControls() {
             xf.dispatch('ui:slope-target-dec');
         }
     });
+
+    // Workout Intensity Bias
+    xf.sub('key:intensity-inc',      () => xf.dispatch('ui:workout-intensity-inc'));
+    xf.sub('key:intensity-dec',      () => xf.dispatch('ui:workout-intensity-dec'));
+    xf.sub('key:intensity-inc-fine', () => xf.dispatch('ui:workout-intensity-inc-fine'));
+    xf.sub('key:intensity-dec-fine', () => xf.dispatch('ui:workout-intensity-dec-fine'));
 
     // Modes
     xf.sub('key:e', e => {

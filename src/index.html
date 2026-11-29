@@ -49,6 +49,7 @@
                                 <div class="connection-switch--label">HRM</div>
                             </connection-switch>
                         </header>
+                        <first-time-tune-banner id="first-time-tune-banner"></first-time-tune-banner>
 
                         <div class="data-tiles">
                             <div class="data-tile--small wide" id="data-tile--power-avg">
@@ -303,6 +304,7 @@
 
                         <div id="graph-workout" class="graph">
                             <workout-name id="current-workout-name" class="graph--heading"></workout-name>
+                            <workout-gamification id="workout-gamification"></workout-gamification>
                             <workout-graph class="workout--graph-cont" prop="workout" metric="ftp"></workout-graph>
                         </div>
 
@@ -380,6 +382,14 @@
                                         </slope-target-control>
                                     </div> <!-- end slope mode -->
                                 </tab-group>
+                                <workout-intensity-control id="workout-intensity-control" class="intensity-control">
+                                    <span class="intensity-control--label">Load</span>
+                                    <button id="intensity-dec-5" class="intensity-control--btn" type="button">-5%</button>
+                                    <button id="intensity-dec-1" class="intensity-control--btn intensity-control--fine" type="button">-1%</button>
+                                    <button id="intensity-reset" class="intensity-control--value" type="button" title="Reset to 100%">100%</button>
+                                    <button id="intensity-inc-1" class="intensity-control--btn intensity-control--fine" type="button">+1%</button>
+                                    <button id="intensity-inc-5" class="intensity-control--btn" type="button">+5%</button>
+                                </workout-intensity-control>
                             </div> <!-- end targets--cont -->
                         </div> <!-- end targets -->
                 </div> <!-- end home-page-wrapper -->
@@ -393,6 +403,20 @@
                         action="workouts:workouts"
                         topic=":nav"
                     >Workouts
+                    </navigation-action>
+                    <navigation-action
+                        id="link--workouts-four-by-four"
+                        class="library--switch--heading"
+                        action="workouts:fourByFour"
+                        topic=":nav"
+                    >4×4
+                    </navigation-action>
+                    <navigation-action
+                        id="link--workouts-tune"
+                        class="library--switch--heading"
+                        action="workouts:tune"
+                        topic=":nav"
+                    >Tune
                     </navigation-action>
                     <navigation-action
                         id="link--workouts-editor"
@@ -409,6 +433,8 @@
                     >Ride report
                     </navigation-action>
                 </div>
+                <four-by-four-builder id="view--workouts-four-by-four" class="sub-tab"></four-by-four-builder>
+                <calibration-view id="view--workouts-tune" class="sub-tab"></calibration-view>
                 <workout-editor id="view--workouts-editor" class="sub-tab">
                     <div class="editor-cont">
                         <form action="">
