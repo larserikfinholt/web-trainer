@@ -73,6 +73,9 @@ function ReactiveConnectable(args = {}) {
     }
 
     function onData(data) {
+        if('power' in data && deviceType === Device.controllable) {
+            xf.dispatch(`${identifier}:power`, data.power);
+        }
         if('power' in data && models.sources.isSource('power', identifier)) {
             xf.dispatch(`power`, data.power);
         }

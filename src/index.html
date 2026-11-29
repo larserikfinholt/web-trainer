@@ -16,6 +16,7 @@
 
         <link href="css/flux.css" rel="stylesheet"/>
         <link href="css/race.css" rel="stylesheet"/>
+        <link href="css/four-by-four.css" rel="stylesheet"/>
         <link rel="manifest" href="./manifest.webmanifest">
     </head>
 
@@ -40,8 +41,7 @@
                             <header class="race-header">
                                 <div class="race-brand"><span class="race-brand-bar"></span>Rundløype</div>
                                 <div class="race-header-connections">
-                                    <workout-shortcut-btn class="race-nav-pill race-nav-pill--accent" page="workouts" nav="workouts:fourByFour" title="4×4 Intervalløkt">4×4</workout-shortcut-btn>
-                                    <workout-shortcut-btn class="race-nav-pill" page="workouts" nav="workouts:tune" title="Kalibrer FTP / Maksbelastning">Tune</workout-shortcut-btn>
+                                    <workout-shortcut-btn page="four-by-four"><button type="button" class="race-nav-pill race-nav-pill--accent">4×4</button></workout-shortcut-btn>
                                     <connection-switch for="ble:controllable" class="connection-switch race-conn">
                                         <div class="connection-switch--indicator off"></div>
                                         <div class="connection-switch--label">Rulle</div>
@@ -65,6 +65,9 @@
                         </div>
                     </race-app>
                 </div> <!-- end race-page -->
+                <div id="four-by-four-page" class="page" page="four-by-four" lang="nb">
+                    <four-by-four-session></four-by-four-session>
+                </div>
                 <div id="home-page" class="page" page="home">
                     <div id="home-page-wrapper">
 

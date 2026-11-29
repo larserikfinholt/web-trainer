@@ -6,6 +6,7 @@ import './editor.js';
 import './tabs.js';
 import './workout-list.js';
 import './four-by-four.js';
+import './four-by-four-session.js';
 import './gamification.js';
 import './calibration.js';
 import './planned-list.js';
